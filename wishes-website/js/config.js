@@ -15,6 +15,6 @@ window.WISHES_CONFIG = {
     ) {
       return 'http://localhost:5000';
     }
-    return 'http://localhost:5000';
+    return 'https://vemu-host-portal.onrender.com';
   })(),
 };
