@@ -165,7 +165,13 @@ async function callAppsScriptRelay(appsScriptUrl, bodyObj) {
       );
     }
     if (!parsed.ok) {
-      throw new Error(parsed.error || 'Apps Script relay returned failure.');
+      const msg = parsed.error || 'Apps Script relay returned failure.';
+      if (/permission|gmail\.send/i.test(msg)) {
+        throw new Error(
+          'Apps Script lacks Gmail permission! In script.google.com, paste the updated script (with authorizeGmail), select "authorizeGmail", click Run & Allow, then Deploy -> Manage deployments -> Edit -> New version.'
+        );
+      }
+      throw new Error(msg);
     }
     return parsed;
   } finally {

@@ -9,7 +9,11 @@ import staffRoutes from './routes/staffRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import wishRoutes from './routes/wishRoutes.js';
 import { restoreWhatsAppIfLinked, getWhatsAppStatus } from './services/whatsappService.js';
-import { startSchedulerJobs, getSchedulerStatus } from './services/schedulerService.js';
+import {
+  startSchedulerJobs,
+  getSchedulerStatus,
+  runSchedulerCatchupIfNeeded,
+} from './services/schedulerService.js';
 import { cleanupExpiredPosters } from './services/posterService.js';
 import { getTodayIsoIST, getTomorrowIsoIST } from './utils/dateUtils.js';
 
@@ -34,6 +38,7 @@ app.use(express.static(PUBLIC_DIR));
 
 // API Routes
 app.get('/api/health', (_req, res) => {
+  runSchedulerCatchupIfNeeded().catch(() => {});
   res.json({
     ok: true,
     service: 'VEMU Wishes Host Portal',
@@ -62,6 +67,9 @@ async function bootstrap() {
   restoreWhatsAppIfLinked().catch((err) => {
     console.warn('[WhatsApp] Auto-restore warning:', err.message);
   });
+  setTimeout(() => {
+    runSchedulerCatchupIfNeeded().catch(() => {});
+  }, 26000);
 
   app.listen(PORT, () => {
     console.log(`\n✨ VEMU Wishes Host Portal running at http://localhost:${PORT}`);

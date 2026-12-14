@@ -546,12 +546,20 @@ function initSchedulerControls() {
   });
 }
 
-const GMAIL_RELAY_SCRIPT = `function doPost(e) {
+const GMAIL_RELAY_SCRIPT = `function authorizeGmail() {
+  var aliases = GmailApp.getAliases();
+  var quota = MailApp.getRemainingDailyQuota();
+  Logger.log('Gmail authorized! Quota left today: ' + quota + ', aliases: ' + aliases.length);
+}
+
+function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
     if (data.action === 'verify') {
+      var quota = MailApp.getRemainingDailyQuota();
+      GmailApp.getAliases();
       return ContentService.createTextOutput(
-        JSON.stringify({ ok: true, fromEmail: Session.getEffectiveUser().getEmail() || 'gmail-relay' })
+        JSON.stringify({ ok: true, fromEmail: Session.getEffectiveUser().getEmail() || 'gmail-relay', quota: quota })
       ).setMimeType(ContentService.MimeType.JSON);
     }
     var inlineImages = {};

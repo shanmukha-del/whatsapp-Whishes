@@ -11,13 +11,14 @@ import { buildPersonalizedWishContent } from '../utils/messageEngine.js';
 import {
   getTodayIsoIST,
   getTomorrowIsoIST,
+  getZonedParts,
   matchesMonthDay,
 } from '../utils/dateUtils.js';
 import {
   generatePersonalizedPoster,
   cleanupExpiredPosters,
 } from './posterService.js';
-import { sendWhatsAppWish } from './whatsappService.js';
+import { sendWhatsAppWish, getWhatsAppStatus } from './whatsappService.js';
 import { sendWishEmail } from './emailService.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -25,6 +26,10 @@ const __dirname = path.dirname(__filename);
 const TEMP_POSTERS_DIR = path.resolve(__dirname, '../../temp_posters');
 
 const APP_TZ = process.env.APP_TIMEZONE || 'Asia/Kolkata';
+const BOOTED_AT = Date.now();
+let dispatchInProgress = false;
+let catchupInProgress = false;
+let lastCatchupCheckAt = 0;
 
 const schedulerRuntime = {
   timezone: APP_TZ,
@@ -204,6 +209,14 @@ async function deliverScheduledWish(wishDoc) {
   const posterBuffer = await resolvePosterBuffer(wishDoc);
   const settings = await getHostSettingsRaw();
 
+  // Keep wishLink synced with the latest deployed Wishes Site URL in Host Settings
+  const baseWishesUrl = (settings.wishesSiteUrl || 'http://localhost:5500').replace(/\/+$/, '');
+  const freshWishLink = `${baseWishesUrl}/?id=${encodeURIComponent(wishDoc.wishId)}`;
+  if (wishDoc.wishLink && wishDoc.wishLink !== freshWishLink) {
+    wishDoc.whatsappText = String(wishDoc.whatsappText || '').replace(wishDoc.wishLink, freshWishLink);
+    wishDoc.wishLink = freshWishLink;
+  }
+
   let whatsappStatus = 'pending';
   let whatsappError = '';
   let senderWhatsappUsed = '';
@@ -251,6 +264,8 @@ async function deliverScheduledWish(wishDoc) {
     wishDoc._id,
     {
       $set: {
+        wishLink: wishDoc.wishLink,
+        whatsappText: wishDoc.whatsappText,
         status: overallStatus,
         sentAt,
         imageExpiresAt,
@@ -272,7 +287,10 @@ async function deliverScheduledWish(wishDoc) {
  * 12:00 AM Midnight Dispatch Job:
  * Ensures today's celebrations are analyzed, then sends WhatsApp + Email to every scheduled recipient.
  */
-export async function dispatchWishesForDate(targetIsoDate = getTodayIsoIST()) {
+export async function dispatchWishesForDate(
+  targetIsoDate = getTodayIsoIST(),
+  { includeFailed = true } = {}
+) {
   if (!getDatabaseStatus().connected) {
     const summary = {
       targetDate: targetIsoDate,
@@ -285,40 +303,104 @@ export async function dispatchWishesForDate(targetIsoDate = getTodayIsoIST()) {
     return summary;
   }
 
-  // Catch any staff added or edited after 8:30 PM before midnight
-  await analyzeAndPrepareForDate(targetIsoDate);
-
-  const pending = await ScheduledWish.find({
-    eventDate: targetIsoDate,
-    status: { $in: ['scheduled', 'failed'] },
-  });
-
-  const results = [];
-  for (const wish of pending) {
-    const updated = await deliverScheduledWish(wish);
-    results.push({
-      wishId: updated.wishId,
-      staffName: updated.staffName,
-      eventType: updated.eventType,
-      status: updated.status,
-      whatsappStatus: updated.whatsappStatus,
-      whatsappError: updated.whatsappError,
-      emailStatus: updated.emailStatus,
-      emailError: updated.emailError,
-    });
+  if (dispatchInProgress) {
+    return {
+      targetDate: targetIsoDate,
+      ranAt: new Date().toISOString(),
+      skipped: true,
+      reason: 'Dispatch already running',
+      dispatchedCount: 0,
+    };
   }
 
-  const summary = {
-    targetDate: targetIsoDate,
-    ranAt: new Date().toISOString(),
-    skipped: false,
-    totalPending: pending.length,
-    dispatchedCount: results.length,
-    results,
-  };
-  schedulerRuntime.lastDispatchRun = summary;
-  console.log(`[Dispatch 12:00AM] Date=${targetIsoDate}: processed=${results.length}`);
-  return summary;
+  dispatchInProgress = true;
+  try {
+    // Catch any staff added or edited after 8:30 PM before midnight
+    await analyzeAndPrepareForDate(targetIsoDate);
+
+    const statusList = includeFailed ? ['scheduled', 'failed'] : ['scheduled'];
+    const pending = await ScheduledWish.find({
+      eventDate: targetIsoDate,
+      status: { $in: statusList },
+    });
+
+    const results = [];
+    for (const wish of pending) {
+      const updated = await deliverScheduledWish(wish);
+      results.push({
+        wishId: updated.wishId,
+        staffName: updated.staffName,
+        eventType: updated.eventType,
+        status: updated.status,
+        whatsappStatus: updated.whatsappStatus,
+        whatsappError: updated.whatsappError,
+        emailStatus: updated.emailStatus,
+        emailError: updated.emailError,
+      });
+    }
+
+    const summary = {
+      targetDate: targetIsoDate,
+      ranAt: new Date().toISOString(),
+      skipped: false,
+      totalPending: pending.length,
+      dispatchedCount: results.length,
+      results,
+    };
+    schedulerRuntime.lastDispatchRun = summary;
+    console.log(`[Dispatch 12:00AM] Date=${targetIsoDate}: processed=${results.length}`);
+    return summary;
+  } finally {
+    dispatchInProgress = false;
+  }
+}
+
+/**
+ * Missed-window catchup safeguard (runs after boot and on keep-alive /api/health pings).
+ * Ensures 8:30 PM analysis and 12:00 AM dispatches still fire promptly even if Render woke from sleep.
+ */
+export async function runSchedulerCatchupIfNeeded() {
+  if (!getDatabaseStatus().connected) return;
+  if (catchupInProgress || dispatchInProgress) return;
+  const nowMs = Date.now();
+  if (nowMs - lastCatchupCheckAt < 45000) return;
+
+  catchupInProgress = true;
+  lastCatchupCheckAt = nowMs;
+  try {
+    const ist = getZonedParts(new Date(), APP_TZ);
+    const todayIso = ist.isoDate;
+    const tomorrowIso = getTomorrowIsoIST();
+
+    // After 8:30 PM IST, ensure tomorrow's analysis has run
+    if (
+      (ist.hour > 20 || (ist.hour === 20 && ist.minute >= 30)) &&
+      schedulerRuntime.lastAnalysisRun?.targetDate !== tomorrowIso
+    ) {
+      await analyzeAndPrepareForDate(tomorrowIso);
+    }
+
+    // If today's wishes are still in 'scheduled' state (e.g. missed 00:00 while server slept), dispatch once WA has connected or 25s grace elapsed
+    const scheduledTodayCount = await ScheduledWish.countDocuments({
+      eventDate: todayIso,
+      status: 'scheduled',
+    });
+
+    if (scheduledTodayCount > 0) {
+      const waConnected = getWhatsAppStatus().status === 'connected';
+      const graceElapsed = Date.now() - BOOTED_AT > 25000;
+      if (waConnected || graceElapsed) {
+        console.log(
+          `[Catchup] Found ${scheduledTodayCount} scheduled wish(es) for ${todayIso}, dispatching...`
+        );
+        await dispatchWishesForDate(todayIso, { includeFailed: false });
+      }
+    }
+  } catch (err) {
+    console.error('[Catchup] Error:', err.message);
+  } finally {
+    catchupInProgress = false;
+  }
 }
 
 /**

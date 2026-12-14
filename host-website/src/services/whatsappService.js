@@ -5,6 +5,12 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import * as baileysPkg from '@whiskeysockets/baileys';
 import { getHostSettingsRaw, normalizePhoneDigits } from './settingsService.js';
+import { getDatabaseStatus } from '../config/db.js';
+import {
+  useMongoDBAuthState,
+  hasMongoAuthCreds,
+  clearMongoAuthState,
+} from './mongoAuthState.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,14 +47,16 @@ export function getWhatsAppStatus() {
   return { ...waState };
 }
 
-function clearAuthFolder() {
+async function clearAllAuthCredentials() {
   if (fs.existsSync(AUTH_DIR)) {
     fs.rmSync(AUTH_DIR, { recursive: true, force: true });
   }
+  await clearMongoAuthState().catch(() => {});
 }
 
 /**
  * Starts or resumes the Baileys WhatsApp Web session.
+ * Persists credentials in MongoDB Atlas (when connected) so Render restarts never wipe the link.
  * If pairWithNumber is provided (digits), requests an 8-digit pairing code instead of QR.
  */
 export async function startWhatsAppSession({ pairWithNumber = '' } = {}) {
@@ -57,7 +65,6 @@ export async function startWhatsAppSession({ pairWithNumber = '' } = {}) {
   clearTimeout(reconnectTimer);
 
   try {
-    fs.mkdirSync(AUTH_DIR, { recursive: true });
     updateState({
       status: 'connecting',
       lastError: null,
@@ -65,7 +72,13 @@ export async function startWhatsAppSession({ pairWithNumber = '' } = {}) {
       pairingCode: null,
     });
 
-    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+    const useMongo = getDatabaseStatus().connected;
+    if (!useMongo) {
+      fs.mkdirSync(AUTH_DIR, { recursive: true });
+    }
+    const { state, saveCreds } = useMongo
+      ? await useMongoDBAuthState()
+      : await useMultiFileAuthState(AUTH_DIR);
     let version;
     try {
       const latest = await fetchLatestBaileysVersion();
@@ -128,7 +141,7 @@ export async function startWhatsAppSession({ pairWithNumber = '' } = {}) {
 
         if (loggedOut) {
           console.warn('[WhatsApp] Session logged out. Clearing auth credentials.');
-          clearAuthFolder();
+          await clearAllAuthCredentials();
           sock = null;
           updateState({
             status: 'disconnected',
@@ -200,7 +213,7 @@ export async function resetWhatsAppSession({ pairWithNumber = '' } = {}) {
     }
     sock = null;
   }
-  clearAuthFolder();
+  await clearAllAuthCredentials();
   updateState({
     status: 'disconnected',
     qrDataUrl: null,
@@ -217,12 +230,15 @@ export async function resetWhatsAppSession({ pairWithNumber = '' } = {}) {
 }
 
 /**
- * Auto-resumes an existing linked WhatsApp session on server startup if credentials exist.
+ * Auto-resumes an existing linked WhatsApp session from MongoDB Atlas or local disk on startup.
  */
 export async function restoreWhatsAppIfLinked() {
+  const hasMongo = await hasMongoAuthCreds().catch(() => false);
   const credsPath = path.join(AUTH_DIR, 'creds.json');
-  if (fs.existsSync(credsPath)) {
-    console.log('[WhatsApp] Existing linked credentials found, restoring session...');
+  if (hasMongo || fs.existsSync(credsPath)) {
+    console.log(
+      `[WhatsApp] Existing linked credentials found (${hasMongo ? 'MongoDB Atlas' : 'disk'}), restoring session...`
+    );
     await startWhatsAppSession();
   }
 }
