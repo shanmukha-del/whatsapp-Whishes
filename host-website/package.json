@@ -1,0 +1,28 @@
+{
+  "name": "vemu-wishes-host-portal",
+  "version": "1.0.0",
+  "description": "VEMU Institute of Technology — Automated Staff Birthday & Anniversary Wishes Host Portal, Scheduler, Image Generator, WhatsApp & Email Dispatcher",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test:posters": "node src/scripts/testPosters.js",
+    "test:logic": "node --test tests/logic.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.73",
+    "@whiskeysockets/baileys": "^6.7.16",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongoose": "^8.9.5",
+    "node-cron": "^3.0.3",
+    "nodemailer": "^6.10.0",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

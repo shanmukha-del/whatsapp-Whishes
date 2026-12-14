@@ -1,0 +1,10 @@
+node_modules/
+host-website/node_modules/
+wishes-website/node_modules/
+.env
+host-website/.env
+auth_info_baileys/
+host-website/auth_info_baileys/
+temp_posters/
+host-website/temp_posters/
+*.log

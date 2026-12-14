@@ -1,0 +1,129 @@
+import { HostSettings } from '../models/HostSettings.js';
+import { encryptSecret, decryptSecret } from '../utils/crypto.js';
+import { getDatabaseStatus } from '../config/db.js';
+
+const SINGLETON_KEY = 'primary_host_config';
+
+/**
+ * In-memory fallback settings when MongoDB Atlas URI is not yet connected.
+ */
+let fallbackSettings = {
+  collegeName: 'Vemu Institute of Technology',
+  hostWhatsappNumber: '',
+  hostEmail: '',
+  hostSenderName: 'Vemu Institute of Technology Wishes',
+  smtpHost: 'smtp.gmail.com',
+  smtpPort: 465,
+  smtpSecure: true,
+  smtpUser: '',
+  smtpPassEncrypted: '',
+  wishesSiteUrl: process.env.WISHES_SITE_URL || 'http://localhost:5500',
+};
+
+export function normalizePhoneDigits(raw) {
+  if (!raw) return '';
+  let digits = String(raw).replace(/[^\d]/g, '');
+  // Auto-prepend India country code 91 if 10-digit mobile number provided
+  if (digits.length === 10) {
+    digits = `91${digits}`;
+  }
+  return digits;
+}
+
+export async function getHostSettingsRaw() {
+  if (getDatabaseStatus().connected) {
+    let doc = await HostSettings.findOne({ singletonKey: SINGLETON_KEY });
+    if (!doc) {
+      doc = await HostSettings.create({
+        singletonKey: SINGLETON_KEY,
+        wishesSiteUrl: process.env.WISHES_SITE_URL || 'http://localhost:5500',
+      });
+    }
+    return {
+      ...doc.toObject(),
+      smtpPass: decryptSecret(doc.smtpPassEncrypted),
+    };
+  }
+
+  return {
+    ...fallbackSettings,
+    smtpPass: decryptSecret(fallbackSettings.smtpPassEncrypted),
+  };
+}
+
+export async function getHostSettingsPublic() {
+  const raw = await getHostSettingsRaw();
+  return {
+    collegeName: raw.collegeName,
+    hostWhatsappNumber: raw.hostWhatsappNumber,
+    hostEmail: raw.hostEmail,
+    hostSenderName: raw.hostSenderName,
+    smtpHost: raw.smtpHost,
+    smtpPort: raw.smtpPort,
+    smtpSecure: raw.smtpSecure,
+    smtpUser: raw.smtpUser,
+    hasSmtpPass: Boolean(raw.smtpPass),
+    wishesSiteUrl: raw.wishesSiteUrl,
+    updatedAt: raw.updatedAt || null,
+  };
+}
+
+export async function updateHostSettings(payload) {
+  const normalizedWhatsapp = payload.hostWhatsappNumber !== undefined
+    ? normalizePhoneDigits(payload.hostWhatsappNumber)
+    : undefined;
+
+  const updates = {};
+  if (payload.collegeName !== undefined) updates.collegeName = String(payload.collegeName).trim();
+  if (normalizedWhatsapp !== undefined) updates.hostWhatsappNumber = normalizedWhatsapp;
+  if (payload.hostEmail !== undefined) {
+    updates.hostEmail = String(payload.hostEmail).trim().toLowerCase();
+  }
+  if (payload.hostSenderName !== undefined) {
+    updates.hostSenderName = String(payload.hostSenderName).trim();
+  }
+  if (payload.smtpHost !== undefined) updates.smtpHost = String(payload.smtpHost).trim();
+  if (payload.smtpPort !== undefined) updates.smtpPort = Number(payload.smtpPort) || 465;
+  if (payload.smtpSecure !== undefined) updates.smtpSecure = Boolean(payload.smtpSecure);
+  if (payload.smtpUser !== undefined) updates.smtpUser = String(payload.smtpUser).trim();
+  if (payload.wishesSiteUrl !== undefined) {
+    updates.wishesSiteUrl = String(payload.wishesSiteUrl).trim().replace(/\/+$/, '');
+  }
+
+  // Only overwrite password if a non-empty new password was entered
+  if (payload.smtpPass && String(payload.smtpPass).trim() !== '') {
+    updates.smtpPassEncrypted = encryptSecret(String(payload.smtpPass).trim());
+  }
+
+  // Convenience: if hostEmail was set and smtpUser wasn't explicitly set, sync smtpUser
+  if (updates.hostEmail && updates.smtpUser === undefined) {
+    const current = await getHostSettingsRaw();
+    if (!current.smtpUser) {
+      updates.smtpUser = updates.hostEmail;
+    }
+  }
+
+  if (getDatabaseStatus().connected) {
+    const doc = await HostSettings.findOneAndUpdate(
+      { singletonKey: SINGLETON_KEY },
+      { $set: updates },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+    return {
+      collegeName: doc.collegeName,
+      hostWhatsappNumber: doc.hostWhatsappNumber,
+      hostEmail: doc.hostEmail,
+      hostSenderName: doc.hostSenderName,
+      smtpHost: doc.smtpHost,
+      smtpPort: doc.smtpPort,
+      smtpSecure: doc.smtpSecure,
+      smtpUser: doc.smtpUser,
+      hasSmtpPass: Boolean(doc.smtpPassEncrypted),
+      wishesSiteUrl: doc.wishesSiteUrl,
+      updatedAt: doc.updatedAt,
+    };
+  }
+
+  fallbackSettings = { ...fallbackSettings, ...updates };
+  return getHostSettingsPublic();
+}

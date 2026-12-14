@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VEMU Golden Wishes — Celebration Portal</title>
+  <link rel="icon" type="image/jpeg" href="images/vemu-logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,700&family=Montserrat:wght@600;700&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/wishes.css" />
+</head>
+<body>
+  <!-- Full-viewport transparent 3D WebGL Celebration Stage (Party Bombs, Confetti, Golden Sparkles) -->
+  <canvas id="party-3d-canvas" aria-hidden="true"></canvas>
+
+  <!-- Floating soft sunlit glow accents -->
+  <div class="ambient-sunlight" aria-hidden="true">
+    <span class="sun-orb orb-1"></span>
+    <span class="sun-orb orb-2"></span>
+    <span class="sun-orb orb-3"></span>
+  </div>
+
+  <!-- Official VEMU College Brand Header + Celebration Controls -->
+  <header class="vemu-top-header">
+    <div class="top-ribbon">
+      <div class="vemu-header-brand">
+        <div class="vemu-crest-frame">
+          <img src="images/vemu-logo.jpg" alt="VEMU Institute of Technology Logo" class="vemu-crest-img" />
+        </div>
+        <div class="vemu-wordmark">
+          <div class="vemu-title-row">
+            <span class="vemu-main">VEMU</span>
+            <span class="vemu-stack">
+              <span>INSTITUTE OF</span>
+              <span>TECHNOLOGY</span>
+            </span>
+          </div>
+          <div class="vemu-sub">AUTONOMOUS INSTITUTION &bull; NBA | NAAC A+</div>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <button id="btn-pop-bombs" class="action-pill primary-gold" type="button">
+          <span class="btn-icon">🎉</span>
+          <span>Pop Party Bombs</span>
+        </button>
+        <button id="btn-chime" class="action-pill soft-ivory" type="button" aria-pressed="false">
+          <span class="btn-icon">🎵</span>
+          <span id="chime-label">Play Fanfare</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="celebration-shell">
+    <!-- Loading State -->
+    <section id="loading-card" class="glass-hero loading-state">
+      <div class="spinner-gold"></div>
+      <p>Preparing your Golden Celebration...</p>
+    </section>
+
+    <!-- Main 3D Celebration Content -->
+    <article id="celebration-content" class="celebration-content hidden">
+      <!-- 3D Perspective Golden Name Hero Card -->
+      <section id="hero-tilt-card" class="glass-hero">
+        <div class="event-badge-row">
+          <span id="event-badge" class="event-badge">🎂 SPECIAL CELEBRATION</span>
+          <span id="milestone-badge" class="milestone-badge">✨ MILESTONE</span>
+        </div>
+
+        <p id="salutation-text" class="salutation-text">Dear Honored Staff Member,</p>
+
+        <!-- Extruded Metallic 3D Golden Name Display -->
+        <div class="gold-3d-stage" id="gold-name-stage">
+          <h1 id="golden-name-shadow" class="golden-name-layer shadow-extrude" aria-hidden="true">
+            K. Shanmukhaswaroop
+          </h1>
+          <h1 id="golden-name-face" class="golden-name-layer gold-face">
+            K. Shanmukhaswaroop
+          </h1>
+          <div class="gold-sparkle-line" aria-hidden="true">
+            <span>✦</span><span>❖</span><span>✦</span>
+          </div>
+        </div>
+
+        <p id="headline-sub" class="headline-sub">
+          Warmest Wishes from the Entire VEMU Family!
+        </p>
+
+        <!-- Interactive Dual Party Cannon Launchers Visual -->
+        <div class="cannon-bar">
+          <button id="btn-left-cannon" class="cannon-btn" type="button" title="Launch Left Party Bomb">
+            🎊 Burst Left Cannon
+          </button>
+          <span id="age-tier-pill" class="tier-pill">🌟 Youthful Torchbearer</span>
+          <button id="btn-right-cannon" class="cannon-btn" type="button" title="Launch Right Party Bomb">
+            Burst Right Cannon 🥳
+          </button>
+        </div>
+      </section>
+
+      <!-- Personalized Age / Pedharikam / Encouragement / VEMU Impact Cards -->
+      <section class="tribute-grid">
+        <div class="tribute-card card-pedharikam">
+          <div class="card-icon-badge">👑</div>
+          <h2 id="card1-title">Respect &amp; Life Milestone</h2>
+          <p id="pedharikam-text"></p>
+        </div>
+
+        <div class="tribute-card card-impact">
+          <div class="card-icon-badge">🏛️</div>
+          <h2>Impact at VEMU Institute</h2>
+          <p id="impact-text"></p>
+        </div>
+
+        <div class="tribute-card card-encouragement">
+          <div class="card-icon-badge">🌟</div>
+          <h2>Encouragement &amp; Blessings</h2>
+          <p id="encouragement-text"></p>
+        </div>
+      </section>
+
+      <!-- Full Heartfelt Tribute + Personalized Poster Keepsake -->
+      <section class="keepsake-layout">
+        <div class="message-panel">
+          <div class="panel-header">
+            <span class="panel-kicker">FROM THE HEART OF VEMU</span>
+            <h3>Your Personalized Tribute</h3>
+          </div>
+          <div id="full-message-body" class="full-message-body"></div>
+
+          <div class="signature-box">
+            <img src="images/vemu-logo.jpg" alt="VEMU Crest" class="sig-crest" />
+            <div>
+              <p class="sig-from">Best Wishes From</p>
+              <p class="sig-college">Vemu Institute of Technology</p>
+              <p class="sig-address">P. Kothakota, Tirupati - Chittoor Highway, Chittoor (Dt.), AP - 517112</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="poster-panel" id="poster-panel">
+          <div class="panel-header">
+            <span class="panel-kicker">OFFICIAL VEMU KEEPSAKE</span>
+            <h3>Personalized Greeting Poster</h3>
+          </div>
+          <div id="poster-frame" class="poster-frame">
+            <img id="poster-img" alt="Personalized VEMU Greeting Poster" class="hidden" />
+            <div id="poster-expired-note" class="poster-expired hidden">
+              <div class="expired-icon">🕊️</div>
+              <h4>24-Hour Keepsake Window Completed</h4>
+              <p>
+                To keep cloud storage light and eco-efficient, temporary personalized poster images
+                are automatically cleared 24 hours after celebration delivery. Your golden tribute
+                page remains yours to revisit anytime!
+              </p>
+            </div>
+          </div>
+          <div class="poster-actions">
+            <a id="btn-download-poster" class="action-pill primary-ruby hidden" download="VEMU_Greeting_Poster.png">
+              ⬇️ Download Keepsake Poster
+            </a>
+            <button id="btn-celebrate-again" class="action-pill soft-gold" type="button">
+              🎆 Celebrate Again
+            </button>
+          </div>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <!-- Required APEXCODE Team Footer -->
+  <footer class="apex-footer">
+    <div class="footer-card">
+      <div class="footer-brand">
+        <span class="footer-badge">PROJECT DEVELOPED BY</span>
+        <strong>APEXCODE NETWORK SOLUTIONS TEAM</strong>
+      </div>
+      <div class="footer-members">
+        <div class="member-chip leader">
+          <span class="member-role">Team Leader</span>
+          <span class="member-name">K. Shanmukhaswaroop</span>
+          <span class="member-id">254M5A0509</span>
+        </div>
+        <div class="member-chip">
+          <span class="member-role">Developer</span>
+          <span class="member-name">G. Chiru prakash</span>
+          <span class="member-id">254M5A0507</span>
+        </div>
+        <div class="member-chip">
+          <span class="member-role">Developer</span>
+          <span class="member-name">K. Krishna</span>
+          <span class="member-id">254M5A0512</span>
+        </div>
+      </div>
+      <p class="footer-sub">VEMU Institute of Technology • Automated Staff Celebration System</p>
+    </div>
+  </footer>
+
+  <!-- Three.js CDN for true WebGL 3D Party Bombs & Confetti (with automatic Canvas 3D fallback inside wishes.js) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script src="js/config.js"></script>
+  <script type="module" src="js/wishes.js"></script>
+</body>
+</html>

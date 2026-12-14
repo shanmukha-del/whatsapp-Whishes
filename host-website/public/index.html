@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VEMU Wishes Host Portal — Staff Celebration Automation</title>
+  <link rel="icon" type="image/jpeg" href="images/vemu-logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@600;700&family=Oswald:wght@600;700&family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/host.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <div class="soft-blob blob-a"></div>
+    <div class="soft-blob blob-b"></div>
+  </div>
+
+  <!-- Top Brand Header (Official VEMU Website Header Styling) -->
+  <header class="topbar">
+    <div class="vemu-brand-band">
+      <div class="topbar-inner">
+        <div class="brand-lockup">
+          <div class="vemu-crest-frame">
+            <img src="images/vemu-logo.jpg" alt="VEMU Institute of Technology Logo" class="vemu-crest-img" />
+          </div>
+          <div class="vemu-wordmark">
+            <div class="vemu-title-row">
+              <span class="vemu-main">VEMU</span>
+              <span class="vemu-stack">
+                <span>INSTITUTE OF</span>
+                <span>TECHNOLOGY</span>
+              </span>
+            </div>
+            <div class="vemu-sub">AUTONOMOUS INSTITUTION &bull; NBA | NAAC A+</div>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <div class="portal-badge">Staff Celebration Host Portal</div>
+          <div class="status-pills" id="header-status-pills">
+            <span id="pill-db" class="status-pill warn">DB: Checking...</span>
+            <span id="pill-wa" class="status-pill warn">WhatsApp: Checking...</span>
+            <span id="pill-mail" class="status-pill warn">Email: Checking...</span>
+            <span id="pill-ist" class="status-pill info">IST: --</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs-bar">
+      <nav class="nav-tabs" aria-label="Host Portal Sections">
+        <button class="tab-btn active" data-tab="staff" type="button">
+          👥 Staff Directory
+        </button>
+        <button class="tab-btn" data-tab="studio" type="button">
+          🎨 Poster &amp; Age Message Studio
+        </button>
+        <button class="tab-btn" data-tab="schedule" type="button">
+          ⏰ 8:30 PM Schedule &amp; Delivery Logs
+        </button>
+        <button class="tab-btn" data-tab="settings" type="button">
+          ⚙️ Host WhatsApp &amp; Mail Settings
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Database Setup Banner (Shown gracefully if MONGODB_URI is not yet set) -->
+    <section id="db-alert-banner" class="alert-banner hidden">
+      <div class="alert-content">
+        <strong>MongoDB Atlas Connection Needed</strong>
+        <p id="db-alert-text">
+          Add your MongoDB Atlas URI to <code>host-website/.env</code> to enable Staff CRUD, 8:30 PM analysis, and temporary 24h image storage. You can still test the Poster &amp; Message Studio right now!
+        </p>
+      </div>
+    </section>
+
+    <!-- Toast Container -->
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+    <!-- TAB 1: STAFF DIRECTORY & CRUD -->
+    <section id="tab-staff" class="tab-panel active">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-ruby">👥</div>
+          <div>
+            <span class="kpi-label">Total Staff</span>
+            <strong id="kpi-total-staff" class="kpi-value">0</strong>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-gold">🎂</div>
+          <div>
+            <span class="kpi-label">Birthdays (Next 7 Days)</span>
+            <strong id="kpi-upcoming-bday" class="kpi-value">0</strong>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-rose">💍</div>
+          <div>
+            <span class="kpi-label">Anniversaries (Next 7 Days)</span>
+            <strong id="kpi-upcoming-anni" class="kpi-value">0</strong>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-mint">✨</div>
+          <div>
+            <span class="kpi-label">Wishes Logged</span>
+            <strong id="kpi-wishes-count" class="kpi-value">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <h2>VEMU Staff Records</h2>
+            <p class="muted-text">Add, update, remove, preview posters, or send instant wishes.</p>
+          </div>
+          <div class="toolbar-actions">
+            <input
+              id="staff-search"
+              class="search-input"
+              type="search"
+              placeholder="Search name, dept, email, phone..."
+            />
+            <select id="staff-filter" class="select-input">
+              <option value="all">All Staff</option>
+              <option value="upcoming7">Special Day in 7 Days</option>
+              <option value="married">Has Anniversary Date</option>
+            </select>
+            <button id="btn-open-add-staff" class="btn btn-primary" type="button">
+              + Add New Staff
+            </button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Staff Name &amp; Role</th>
+                <th>Gender &amp; Age</th>
+                <th>Birth Date</th>
+                <th>Anniversary</th>
+                <th>WhatsApp &amp; Mail</th>
+                <th>Next Event</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="staff-table-body">
+              <tr>
+                <td colspan="7" class="empty-cell">Loading staff records...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: POSTER & AGE MESSAGE STUDIO -->
+    <section id="tab-studio" class="tab-panel">
+      <div class="studio-grid">
+        <div class="panel-card">
+          <h2>Live Poster &amp; Age Wisdom Preview</h2>
+          <p class="muted-text mb-16">
+            Select any staff member or test a custom name &amp; age to verify exact template matching,
+            zero-overlap name placement, and age-tailored respect &amp; encouragement text.
+          </p>
+
+          <form id="studio-form" class="form-stack">
+            <div class="form-row">
+              <label>
+                <span>Choose Staff Member (Optional)</span>
+                <select id="studio-staff-select" class="input-field">
+                  <option value="">-- Custom Test Entry Below --</option>
+                </select>
+              </label>
+              <label>
+                <span>Celebration Type</span>
+                <select id="studio-event-type" class="input-field">
+                  <option value="birthday">🎂 Happy Birthday Poster</option>
+                  <option value="anniversary">💍 Happy Anniversary Poster</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label>
+                <span>Test Staff Name</span>
+                <input id="studio-custom-name" class="input-field" type="text" value="K. Shanmukhaswaroop" />
+              </label>
+              <label>
+                <span>Gender</span>
+                <select id="studio-custom-gender" class="input-field">
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label>
+                <span>Date of Birth (for Age Prediction)</span>
+                <input id="studio-custom-dob" class="input-field" type="date" value="2007-07-20" />
+              </label>
+              <label>
+                <span>Anniversary Date (Optional)</span>
+                <input id="studio-custom-anni" class="input-field" type="date" value="" />
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label>
+                <span>Designation</span>
+                <input id="studio-custom-desig" class="input-field" type="text" placeholder="e.g. Assistant Professor" />
+              </label>
+              <label>
+                <span>Department</span>
+                <input id="studio-custom-dept" class="input-field" type="text" placeholder="e.g. CSE" value="CSE" />
+              </label>
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-generate-preview" class="btn btn-primary" type="submit">
+                ✨ Generate Live Preview
+              </button>
+              <button id="btn-send-instant-from-studio" class="btn btn-gold hidden" type="button">
+                🚀 Send Now via WhatsApp &amp; Email
+              </button>
+            </div>
+          </form>
+
+          <div id="studio-message-box" class="message-preview-box hidden">
+            <div class="preview-meta">
+              <span id="studio-age-badge" class="badge-pill gold">Age: --</span>
+              <span id="studio-tier-badge" class="badge-pill ruby">Tier: --</span>
+            </div>
+            <h3>WhatsApp Message Preview</h3>
+            <pre id="studio-whatsapp-text" class="wa-preview-pre"></pre>
+            <div class="btn-row mt-12">
+              <a id="studio-3d-demo-link" class="btn btn-outline" target="_blank" rel="noopener">
+                🎉 Open 3D Wishes Demo Page
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card poster-preview-card">
+          <div class="preview-card-head">
+            <h3>Template-Matched Poster Output</h3>
+            <span class="muted-text">Zero overlap • Auto-fitted golden script</span>
+          </div>
+          <div id="studio-poster-stage" class="studio-poster-stage">
+            <div class="poster-placeholder">
+              Click <strong>"Generate Live Preview"</strong> to render the personalized VEMU poster image.
+            </div>
+            <img id="studio-poster-img" class="hidden" alt="Generated Personalized Poster Preview" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 8:30 PM SCHEDULE & DELIVERY LOGS -->
+    <section id="tab-schedule" class="tab-panel">
+      <div class="scheduler-grid">
+        <div class="panel-card">
+          <h2>Automated Daily Schedule (IST)</h2>
+          <div class="timeline-cards">
+            <div class="timeline-item">
+              <span class="time-badge">08:30 PM IST</span>
+              <div>
+                <h4>Daily Pre-Day Analysis &amp; Poster Prep</h4>
+                <p>Scans all staff for tomorrow's birthdays &amp; anniversaries, predicts age/seniority ("Pedharikam"), generates personalized messages and posters.</p>
+              </div>
+            </div>
+            <div class="timeline-item">
+              <span class="time-badge ruby">12:00 AM IST</span>
+              <div>
+                <h4>Exact Midnight Dispatch</h4>
+                <p>Sends pre-prepared poster + heartfelt message + 3D Wishes link directly from Host WhatsApp and Host Email.</p>
+              </div>
+            </div>
+            <div class="timeline-item">
+              <span class="time-badge mint">+24 Hours</span>
+              <div>
+                <h4>Automatic Storage Wrap / Wipe</h4>
+                <p>Generated temporary poster images are automatically wiped from DB and disk 24 hours after dispatch; only the 2 base templates stay stored.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h2>Manual Triggers &amp; Storage Control</h2>
+          <p class="muted-text mb-16">
+            Test the daily pipeline immediately at any time without waiting for 8:30 PM or midnight.
+          </p>
+
+          <div class="trigger-stack">
+            <div class="trigger-box">
+              <label>
+                <span>Analyze Target Date (defaults to Tomorrow IST)</span>
+                <input id="manual-analyze-date" class="input-field" type="date" />
+              </label>
+              <button id="btn-run-analyze" class="btn btn-primary" type="button">
+                🔍 Run 8:30 PM Analysis Now
+              </button>
+            </div>
+
+            <div class="trigger-box">
+              <label>
+                <span>Dispatch Target Date (defaults to Today IST)</span>
+                <input id="manual-dispatch-date" class="input-field" type="date" />
+              </label>
+              <button id="btn-run-dispatch" class="btn btn-gold" type="button">
+                📤 Dispatch Scheduled Wishes Now
+              </button>
+            </div>
+
+            <div class="trigger-box inline-box">
+              <div>
+                <strong>24-Hour Image Cleanup Sweep</strong>
+                <p class="muted-text">Wipes any generated poster past its 24h post-send expiry.</p>
+              </div>
+              <button id="btn-run-cleanup" class="btn btn-outline" type="button">
+                🧹 Run Cleanup Now
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card mt-20">
+        <div class="toolbar">
+          <div>
+            <h2>Scheduled &amp; Dispatched Celebration Queue</h2>
+            <p class="muted-text">Tracks WhatsApp, Mail, and 24-hour temporary image lifecycle.</p>
+          </div>
+          <button id="btn-refresh-wishes" class="btn btn-outline" type="button">↻ Refresh Logs</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Event Date</th>
+                <th>Staff &amp; Event</th>
+                <th>Predicted Age</th>
+                <th>WhatsApp Status</th>
+                <th>Email Status</th>
+                <th>24h Temp Image</th>
+                <th class="text-right">3D Wishes Page</th>
+              </tr>
+            </thead>
+            <tbody id="wishes-table-body">
+              <tr>
+                <td colspan="7" class="empty-cell">No scheduled or sent wishes logged yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: HOST WHATSAPP & EMAIL SETTINGS -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-grid">
+        <!-- Host WhatsApp Configuration & Live Linking -->
+        <div class="panel-card">
+          <div class="card-heading">
+            <span class="heading-icon">📱</span>
+            <div>
+              <h2>Host WhatsApp Sender</h2>
+              <p class="muted-text">
+                Change the host WhatsApp number anytime and link it via QR or 8-digit pairing code.
+                All wishes go from this connected number.
+              </p>
+            </div>
+          </div>
+
+          <form id="whatsapp-settings-form" class="form-stack mt-16">
+            <label>
+              <span>Host WhatsApp Number (with Country Code, e.g. 919876543210)</span>
+              <input
+                id="set-host-wa"
+                class="input-field"
+                type="text"
+                placeholder="919876543210"
+              />
+            </label>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="submit">💾 Save WhatsApp Number</button>
+              <button id="btn-wa-connect-qr" class="btn btn-gold" type="button">
+                📷 Link via QR Code
+              </button>
+              <button id="btn-wa-connect-pair" class="btn btn-outline" type="button">
+                🔢 Get 8-Digit Pairing Code
+              </button>
+              <button id="btn-wa-reset" class="btn btn-danger-soft" type="button">
+                🔄 Switch &amp; Relink New Number
+              </button>
+            </div>
+          </form>
+
+          <div id="wa-live-box" class="wa-live-box mt-20">
+            <div class="wa-status-row">
+              <span>Live Session Status:</span>
+              <strong id="wa-state-text">Disconnected</strong>
+            </div>
+            <p id="wa-connected-info" class="muted-text"></p>
+            <p id="wa-error-info" class="error-text hidden"></p>
+
+            <div id="wa-qr-wrap" class="wa-qr-wrap hidden">
+              <p>Open WhatsApp on your Host phone &rarr; <strong>Linked Devices</strong> &rarr; <strong>Link a Device</strong> &rarr; Scan QR:</p>
+              <img id="wa-qr-img" alt="Host WhatsApp QR Code" />
+            </div>
+
+            <div id="wa-pair-wrap" class="wa-pair-wrap hidden">
+              <p>Open WhatsApp &rarr; <strong>Linked Devices</strong> &rarr; <strong>Link with phone number instead</strong> &rarr; Enter this code:</p>
+              <div id="wa-pair-code" class="pair-code-box">---- ----</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Host Email / SMTP & Wishes URL Settings -->
+        <div class="panel-card">
+          <div class="card-heading">
+            <span class="heading-icon">✉️</span>
+            <div>
+              <h2>Host Email (SMTP) &amp; Wishes Site URL</h2>
+              <p class="muted-text">
+                Configure which Host Email dispatches wishes and where your separate 3D Wishes site is deployed.
+              </p>
+            </div>
+          </div>
+
+          <form id="email-settings-form" class="form-stack mt-16">
+            <div class="form-row">
+              <label>
+                <span>Host Sender Email</span>
+                <input id="set-host-email" class="input-field" type="email" placeholder="wishes@vemu.org" />
+              </label>
+              <label>
+                <span>Display Sender Name</span>
+                <input
+                  id="set-sender-name"
+                  class="input-field"
+                  type="text"
+                  placeholder="Vemu Institute of Technology Wishes"
+                />
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label>
+                <span>SMTP Host</span>
+                <input id="set-smtp-host" class="input-field" type="text" value="smtp.gmail.com" />
+              </label>
+              <label>
+                <span>SMTP Port</span>
+                <input id="set-smtp-port" class="input-field" type="number" value="465" />
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label>
+                <span>SMTP Username (usually same as Host Email)</span>
+                <input id="set-smtp-user" class="input-field" type="text" placeholder="wishes@gmail.com" />
+              </label>
+              <label>
+                <span>App Password / SMTP Password <small id="pass-saved-hint" class="hint-saved"></small></span>
+                <input
+                  id="set-smtp-pass"
+                  class="input-field"
+                  type="password"
+                  placeholder="Leave blank to keep existing password"
+                />
+              </label>
+            </div>
+
+            <label>
+              <span>Deployed 3D Wishes Website URL (wishes-website/)</span>
+              <input
+                id="set-wishes-url"
+                class="input-field"
+                type="url"
+                placeholder="http://localhost:5500"
+              />
+            </label>
+
+            <label class="checkbox-inline">
+              <input id="set-smtp-secure" type="checkbox" checked />
+              <span>Use SSL/TLS (Checked for port 465; unchecked for port 587 STARTTLS)</span>
+            </label>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" type="submit">💾 Save Email &amp; URL Settings</button>
+              <button id="btn-test-smtp" class="btn btn-gold" type="button">
+                ✅ Verify SMTP Connection
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / Edit Staff Modal -->
+  <div id="staff-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title">Add Staff Member</h3>
+        <button id="btn-close-modal" class="close-btn" type="button" aria-label="Close modal">&times;</button>
+      </div>
+
+      <form id="staff-form" class="form-stack">
+        <input id="staff-id" type="hidden" />
+
+        <div class="form-row">
+          <label>
+            <span>Full Name *</span>
+            <input id="f-name" class="input-field" type="text" required placeholder="e.g. K. Shanmukhaswaroop" />
+          </label>
+          <label>
+            <span>Gender *</span>
+            <select id="f-gender" class="input-field" required>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            <span>Date of Birth *</span>
+            <input id="f-dob" class="input-field" type="date" required />
+          </label>
+          <label>
+            <span>Anniversary Date (Optional — if married)</span>
+            <input id="f-anni" class="input-field" type="date" />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            <span>Personal WhatsApp Number *</span>
+            <input id="f-wa" class="input-field" type="text" required placeholder="e.g. 9876543210 or 919876543210" />
+          </label>
+          <label>
+            <span>Personal Email *</span>
+            <input id="f-email" class="input-field" type="email" required placeholder="staff@vemu.org" />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            <span>Designation (Optional)</span>
+            <input id="f-desig" class="input-field" type="text" placeholder="e.g. Assistant Professor / HOD" />
+          </label>
+          <label>
+            <span>Department (Optional)</span>
+            <input id="f-dept" class="input-field" type="text" placeholder="e.g. CSE / ECE / Admin" />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            <span>Year Joined VEMU (Optional)</span>
+            <input id="f-joined" class="input-field" type="number" min="1990" max="2030" placeholder="e.g. 2019" />
+          </label>
+          <label>
+            <span>Special Achievement / Work Note (Optional)</span>
+            <input id="f-notes" class="input-field" type="text" placeholder="e.g. mentoring student projects & NAAC work" />
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-cancel-modal" class="btn btn-outline" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">💾 Save Staff Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Required APEXCODE Team Footer -->
+  <footer class="apex-footer">
+    <div class="footer-card">
+      <div class="footer-brand">
+        <span class="footer-badge">PROJECT DEVELOPED BY</span>
+        <strong>APEXCODE NETWORK SOLUTIONS TEAM</strong>
+      </div>
+      <div class="footer-members">
+        <div class="member-chip leader">
+          <span class="member-role">Team Leader</span>
+          <span class="member-name">K. Shanmukhaswaroop</span>
+          <span class="member-id">254M5A0509</span>
+        </div>
+        <div class="member-chip">
+          <span class="member-role">Developer</span>
+          <span class="member-name">G. Chiru prakash</span>
+          <span class="member-id">254M5A0507</span>
+        </div>
+        <div class="member-chip">
+          <span class="member-role">Developer</span>
+          <span class="member-name">K. Krishna</span>
+          <span class="member-id">254M5A0512</span>
+        </div>
+      </div>
+      <p class="footer-sub">VEMU Institute of Technology • Automated Staff Wishes &amp; Poster Engine</p>
+    </div>
+  </footer>
+
+  <script src="js/host.js"></script>
+</body>
+</html>

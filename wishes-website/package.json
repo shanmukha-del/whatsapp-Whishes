@@ -1,0 +1,9 @@
+{
+  "name": "vemu-wishes-celebration-site",
+  "version": "1.0.0",
+  "description": "VEMU Institute of Technology — Interactive 3D Golden Birthday & Anniversary Celebration Website",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
