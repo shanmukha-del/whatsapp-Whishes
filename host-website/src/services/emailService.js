@@ -104,11 +104,23 @@ function buildWishEmailHtml({ wish, hasPosterAttachment, hasCollegeLogo }) {
 }
 
 /**
- * Dynamically creates an SMTP transporter from the currently saved Host Settings
- * so changing the host email/password in the UI immediately takes effect.
+ * Resolves active email mode cleanly.
  */
-export async function createDynamicTransporter() {
-  const settings = await getHostSettingsRaw();
+function resolveEmailMode(settings) {
+  if (settings.emailMode === 'apps_script' && settings.appsScriptUrl) return 'apps_script';
+  if (settings.emailMode === 'brevo' && settings.brevoApiKey) return 'brevo';
+  if (settings.emailMode === 'smtp') return 'smtp';
+  if (settings.appsScriptUrl) return 'apps_script';
+  if (settings.brevoApiKey) return 'brevo';
+  return 'smtp';
+}
+
+/**
+ * Dynamically creates an SMTP transporter from the currently saved Host Settings
+ * with fast timeouts so blocked cloud SMTP ports report clearly instead of hanging.
+ */
+export async function createDynamicTransporter(settingsInput) {
+  const settings = settingsInput || (await getHostSettingsRaw());
   const user = settings.smtpUser || settings.hostEmail;
   const pass = settings.smtpPass;
 
@@ -123,22 +135,169 @@ export async function createDynamicTransporter() {
     port: Number(settings.smtpPort) || 465,
     secure: Boolean(settings.smtpSecure),
     auth: { user, pass },
+    family: 4,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
   });
 
   return { transporter, settings, fromEmail: settings.hostEmail || user };
 }
 
+async function callAppsScriptRelay(appsScriptUrl, bodyObj) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const resp = await fetch(appsScriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyObj),
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    const text = await resp.text();
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error(
+        'Apps Script returned non-JSON. Ensure "Who has access" is set to "Anyone" and the URL ends with /exec.'
+      );
+    }
+    if (!parsed.ok) {
+      throw new Error(parsed.error || 'Apps Script relay returned failure.');
+    }
+    return parsed;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function verifyHostEmailConfig() {
-  const { transporter, fromEmail } = await createDynamicTransporter();
-  await transporter.verify();
-  return { ok: true, fromEmail };
+  const settings = await getHostSettingsRaw();
+  const mode = resolveEmailMode(settings);
+
+  if (mode === 'apps_script') {
+    if (!settings.appsScriptUrl) {
+      throw new Error('Paste your Google Apps Script Web App URL (/exec) first.');
+    }
+    const res = await callAppsScriptRelay(settings.appsScriptUrl, { action: 'verify' });
+    return {
+      ok: true,
+      mode: 'apps_script',
+      fromEmail: res.fromEmail || settings.hostEmail || 'Gmail Apps Script Relay',
+    };
+  }
+
+  if (mode === 'brevo') {
+    if (!settings.brevoApiKey) {
+      throw new Error('Enter your Brevo API key first.');
+    }
+    const resp = await fetch('https://api.brevo.com/v3/account', {
+      headers: { 'api-key': settings.brevoApiKey, accept: 'application/json' },
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.message || `Brevo verification failed (${resp.status})`);
+    }
+    return {
+      ok: true,
+      mode: 'brevo',
+      fromEmail: settings.hostEmail || data.email || 'Brevo HTTPS Relay',
+    };
+  }
+
+  const { transporter, fromEmail } = await createDynamicTransporter(settings);
+  try {
+    await transporter.verify();
+    return { ok: true, mode: 'smtp', fromEmail };
+  } catch (err) {
+    if (/timeout|ETIMEDOUT|ECONNREFUSED/i.test(err.message)) {
+      throw new Error(
+        `SMTP timed out (${err.message}). Note: Render Free servers block outbound SMTP ports 465/587 — switch Email Mode to "Gmail Apps Script Relay (HTTPS)" above for instant free Gmail sending!`
+      );
+    }
+    throw err;
+  }
 }
 
 export async function sendWishEmail({ wish, posterBuffer }) {
-  const { transporter, settings, fromEmail } = await createDynamicTransporter();
-
+  const settings = await getHostSettingsRaw();
+  const mode = resolveEmailMode(settings);
+  const senderName =
+    settings.hostSenderName || settings.collegeName || 'Vemu Institute of Technology';
+  const fromEmail = settings.hostEmail || settings.smtpUser;
   const hasPosterAttachment = Boolean(posterBuffer && posterBuffer.length > 0);
   const hasCollegeLogo = fs.existsSync(COLLEGE_LOGO_PATH);
+  const posterFilename = `VEMU_${wish.eventType}_${wish.staffName.replace(/[^a-zA-Z0-9]+/g, '_')}.png`;
+  const plainText = `${wish.salutationLine},\n\n${wish.webMessage}\n\nOpen your 3D Wishes Celebration Page: ${wish.wishLink}\n\nBest Wishes From Vemu Institute of Technology`;
+
+  if (mode === 'apps_script') {
+    if (!settings.appsScriptUrl) {
+      throw new Error('Google Apps Script Web App URL is not configured in Host Settings.');
+    }
+    const html = buildWishEmailHtml({ wish, hasPosterAttachment, hasCollegeLogo });
+    const res = await callAppsScriptRelay(settings.appsScriptUrl, {
+      action: 'send',
+      to: wish.email,
+      subject: wish.emailSubject,
+      text: plainText,
+      html,
+      senderName,
+      posterFilename,
+      posterBase64: hasPosterAttachment ? posterBuffer.toString('base64') : '',
+      logoBase64: hasCollegeLogo ? fs.readFileSync(COLLEGE_LOGO_PATH).toString('base64') : '',
+    });
+    return {
+      messageId: `apps-script-${Date.now()}`,
+      fromEmail: res.fromEmail || fromEmail,
+    };
+  }
+
+  if (mode === 'brevo') {
+    if (!settings.brevoApiKey || !fromEmail) {
+      throw new Error('Brevo API key and Host Sender Email are required in Host Settings.');
+    }
+    const html = buildWishEmailHtml({
+      wish,
+      hasPosterAttachment: false,
+      hasCollegeLogo: false,
+    });
+    const body = {
+      sender: { name: senderName, email: fromEmail },
+      to: [{ email: wish.email, name: wish.staffName }],
+      subject: wish.emailSubject,
+      htmlContent: html,
+      textContent: plainText,
+    };
+    if (hasPosterAttachment) {
+      body.attachment = [
+        {
+          name: posterFilename,
+          content: posterBuffer.toString('base64'),
+        },
+      ];
+    }
+    const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': settings.brevoApiKey,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.message || `Brevo send failed (${resp.status})`);
+    }
+    return {
+      messageId: data.messageId || `brevo-${Date.now()}`,
+      fromEmail,
+    };
+  }
+
+  const { transporter } = await createDynamicTransporter(settings);
   const attachments = [];
   if (hasCollegeLogo) {
     attachments.push({
@@ -150,20 +309,18 @@ export async function sendWishEmail({ wish, posterBuffer }) {
   }
   if (hasPosterAttachment) {
     attachments.push({
-      filename: `VEMU_${wish.eventType}_${wish.staffName.replace(/[^a-zA-Z0-9]+/g, '_')}.png`,
+      filename: posterFilename,
       content: posterBuffer,
       cid: 'vemu-wish-poster',
       contentType: 'image/png',
     });
   }
 
-  const senderName = settings.hostSenderName || settings.collegeName || 'Vemu Institute of Technology';
-
   const info = await transporter.sendMail({
     from: `"${senderName}" <${fromEmail}>`,
     to: wish.email,
     subject: wish.emailSubject,
-    text: `${wish.salutationLine},\n\n${wish.webMessage}\n\nOpen your 3D Wishes Celebration Page: ${wish.wishLink}\n\nBest Wishes From Vemu Institute of Technology`,
+    text: plainText,
     html: buildWishEmailHtml({ wish, hasPosterAttachment, hasCollegeLogo }),
     attachments,
   });

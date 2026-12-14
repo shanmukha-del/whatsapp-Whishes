@@ -50,6 +50,20 @@ const hostSettingsSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    emailMode: {
+      type: String,
+      enum: ['apps_script', 'brevo', 'smtp'],
+      default: 'apps_script',
+    },
+    appsScriptUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    brevoApiKeyEncrypted: {
+      type: String,
+      default: '',
+    },
     wishesSiteUrl: {
       type: String,
       default: process.env.WISHES_SITE_URL || 'http://localhost:5500',

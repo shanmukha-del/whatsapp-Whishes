@@ -47,7 +47,8 @@ router.post('/test-email', async (_req, res) => {
     const result = await verifyHostEmailConfig();
     res.json({
       ok: true,
-      message: `SMTP connection verified successfully for ${result.fromEmail}`,
+      mode: result.mode,
+      message: `Email verified successfully (${result.mode}) for ${result.fromEmail}`,
       fromEmail: result.fromEmail,
     });
   } catch (err) {

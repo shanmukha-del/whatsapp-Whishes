@@ -107,12 +107,19 @@ async function loadHealthAndSettings() {
       waPill.textContent = `WhatsApp: ${data.whatsapp?.status || 'Not Linked'}`;
     }
 
-    if (data.settings?.hostEmail && data.settings?.hasSmtpPass) {
+    const s = data.settings || {};
+    const emailReady =
+      (s.emailMode === 'apps_script' && Boolean(s.appsScriptUrl)) ||
+      (s.emailMode === 'brevo' && Boolean(s.hasBrevoKey)) ||
+      (s.emailMode === 'smtp' && Boolean(s.hostEmail && s.hasSmtpPass)) ||
+      Boolean(s.appsScriptUrl);
+
+    if (emailReady) {
       mailPill.className = 'status-pill ok';
-      mailPill.textContent = `Mail: ${data.settings.hostEmail}`;
+      mailPill.textContent = `Mail: ${s.hostEmail || s.emailMode}`;
     } else {
       mailPill.className = 'status-pill warn';
-      mailPill.textContent = 'Mail: Configure SMTP';
+      mailPill.textContent = 'Mail: Setup Relay/SMTP';
     }
 
     const health = await api('/api/health');
@@ -539,12 +546,61 @@ function initSchedulerControls() {
   });
 }
 
+const GMAIL_RELAY_SCRIPT = `function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    if (data.action === 'verify') {
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, fromEmail: Session.getEffectiveUser().getEmail() || 'gmail-relay' })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+    var inlineImages = {};
+    var attachments = [];
+    if (data.logoBase64) {
+      inlineImages['vemu-college-logo'] = Utilities.newBlob(
+        Utilities.base64Decode(data.logoBase64), 'image/jpeg', 'vemu-logo.jpg'
+      );
+    }
+    if (data.posterBase64) {
+      var posterBlob = Utilities.newBlob(
+        Utilities.base64Decode(data.posterBase64), 'image/png', data.posterFilename || 'VEMU_Poster.png'
+      );
+      inlineImages['vemu-wish-poster'] = posterBlob;
+      attachments.push(posterBlob);
+    }
+    GmailApp.sendEmail(data.to, data.subject, data.text, {
+      name: data.senderName || 'Vemu Institute of Technology Wishes',
+      htmlBody: data.html,
+      inlineImages: inlineImages,
+      attachments: attachments
+    });
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: true, fromEmail: Session.getEffectiveUser().getEmail() || 'gmail-relay' })
+    ).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: false, error: err.message })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+function toggleEmailModeBoxes(mode) {
+  document.getElementById('email-mode-apps-script').classList.toggle('hidden', mode !== 'apps_script');
+  document.getElementById('email-mode-brevo').classList.toggle('hidden', mode !== 'brevo');
+  document.getElementById('email-mode-smtp').classList.toggle('hidden', mode !== 'smtp');
+}
+
 /* ==================== HOST WHATSAPP & EMAIL SETTINGS ==================== */
 function fillSettingsForm(s) {
   if (!s) return;
   document.getElementById('set-host-wa').value = s.hostWhatsappNumber || '';
   document.getElementById('set-host-email').value = s.hostEmail || '';
   document.getElementById('set-sender-name').value = s.hostSenderName || '';
+  const mode = s.emailMode || (s.appsScriptUrl ? 'apps_script' : 'apps_script');
+  document.getElementById('set-email-mode').value = mode;
+  toggleEmailModeBoxes(mode);
+  document.getElementById('set-apps-script-url').value = s.appsScriptUrl || '';
+  document.getElementById('brevo-saved-hint').textContent = s.hasBrevoKey ? '(Saved securely)' : '';
   document.getElementById('set-smtp-host').value = s.smtpHost || 'smtp.gmail.com';
   document.getElementById('set-smtp-port').value = s.smtpPort || 465;
   document.getElementById('set-smtp-user').value = s.smtpUser || '';
@@ -690,12 +746,27 @@ function initSettingsForms() {
     }
   });
 
+  document.getElementById('set-email-mode').addEventListener('change', (e) => {
+    toggleEmailModeBoxes(e.target.value);
+  });
+
+  document.getElementById('btn-copy-gas').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(GMAIL_RELAY_SCRIPT);
+      showToast('Gmail Relay Script copied! Paste at script.google.com and deploy as Web App.', 'ok');
+    } catch {
+      prompt('Copy this Google Apps Script code:', GMAIL_RELAY_SCRIPT);
+    }
+  });
+
   document.getElementById('email-settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
       const payload = {
         hostEmail: document.getElementById('set-host-email').value.trim(),
         hostSenderName: document.getElementById('set-sender-name').value.trim(),
+        emailMode: document.getElementById('set-email-mode').value,
+        appsScriptUrl: document.getElementById('set-apps-script-url').value.trim(),
         smtpHost: document.getElementById('set-smtp-host').value.trim(),
         smtpPort: Number(document.getElementById('set-smtp-port').value) || 465,
         smtpUser: document.getElementById('set-smtp-user').value.trim(),
@@ -704,9 +775,12 @@ function initSettingsForms() {
       };
       const pass = document.getElementById('set-smtp-pass').value;
       if (pass.trim() !== '') payload.smtpPass = pass.trim();
+      const brevoKey = document.getElementById('set-brevo-key').value;
+      if (brevoKey.trim() !== '') payload.brevoApiKey = brevoKey.trim();
 
       await api('/api/settings', { method: 'PUT', body: JSON.stringify(payload) });
       document.getElementById('set-smtp-pass').value = '';
+      document.getElementById('set-brevo-key').value = '';
       showToast('Host Email & Wishes Site URL saved!', 'ok');
       await loadHealthAndSettings();
     } catch (err) {
@@ -716,7 +790,7 @@ function initSettingsForms() {
 
   document.getElementById('btn-test-smtp').addEventListener('click', async () => {
     try {
-      showToast('Verifying SMTP credentials...', 'info');
+      showToast('Verifying Email connection...', 'info');
       const res = await api('/api/settings/test-email', { method: 'POST' });
       showToast(res.message, 'ok');
     } catch (err) {

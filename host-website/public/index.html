@@ -446,7 +446,7 @@
             <div class="form-row">
               <label>
                 <span>Host Sender Email</span>
-                <input id="set-host-email" class="input-field" type="email" placeholder="wishes@vemu.org" />
+                <input id="set-host-email" class="input-field" type="email" placeholder="ksavithri462@gmail.com" />
               </label>
               <label>
                 <span>Display Sender Name</span>
@@ -459,30 +459,90 @@
               </label>
             </div>
 
-            <div class="form-row">
+            <label>
+              <span>Email Sending Method</span>
+              <select id="set-email-mode" class="input-field">
+                <option value="apps_script">⚡ Gmail Apps Script Relay (HTTPS — Recommended on Render Free)</option>
+                <option value="brevo">🚀 Brevo HTTPS API (300 Free Emails/Day — Works on Render)</option>
+                <option value="smtp">🔒 Direct SMTP (Gmail App Password — Local / Paid Server Only)</option>
+              </select>
+            </label>
+
+            <!-- Mode 1: Gmail Apps Script HTTPS Relay -->
+            <div id="email-mode-apps-script" class="relay-guide-box">
               <label>
-                <span>SMTP Host</span>
-                <input id="set-smtp-host" class="input-field" type="text" value="smtp.gmail.com" />
+                <span>Google Apps Script Web App URL (ends with /exec)</span>
+                <input
+                  id="set-apps-script-url"
+                  class="input-field"
+                  type="url"
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                />
               </label>
-              <label>
-                <span>SMTP Port</span>
-                <input id="set-smtp-port" class="input-field" type="number" value="465" />
-              </label>
+              <div class="relay-steps">
+                <p>
+                  <strong>Why?</strong> Render Free blocks SMTP ports (465/587). Deploying this 15-line
+                  Google Apps Script lets your own Gmail send wishes &amp; posters over HTTPS for free!
+                </p>
+                <ol>
+                  <li>Open <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> &rarr; <strong>New Project</strong>.</li>
+                  <li>Click <strong>Copy Gmail Relay Script</strong> below and paste it into the editor (replace <code>myFunction</code>).</li>
+                  <li>Click <strong>Deploy &rarr; New deployment &rarr; Web app</strong> &rarr; Execute as: <strong>Me</strong> &rarr; Who has access: <strong>Anyone</strong> &rarr; Authorize &rarr; Copy the <code>/exec</code> URL above!</li>
+                </ol>
+                <button id="btn-copy-gas" class="btn btn-sm btn-outline mt-12" type="button">
+                  📋 Copy Gmail Relay Script
+                </button>
+              </div>
             </div>
 
-            <div class="form-row">
+            <!-- Mode 2: Brevo HTTPS API -->
+            <div id="email-mode-brevo" class="relay-guide-box hidden">
               <label>
-                <span>SMTP Username (usually same as Host Email)</span>
-                <input id="set-smtp-user" class="input-field" type="text" placeholder="wishes@gmail.com" />
-              </label>
-              <label>
-                <span>App Password / SMTP Password <small id="pass-saved-hint" class="hint-saved"></small></span>
+                <span>Brevo API Key (xkeysib-...) <small id="brevo-saved-hint" class="hint-saved"></small></span>
                 <input
-                  id="set-smtp-pass"
+                  id="set-brevo-key"
                   class="input-field"
                   type="password"
-                  placeholder="Leave blank to keep existing password"
+                  placeholder="Leave blank to keep existing API key"
                 />
+              </label>
+              <p class="muted-text mt-12">
+                Verify your Host Email inside Brevo Senders &amp; enter your Brevo v3 API key.
+              </p>
+            </div>
+
+            <!-- Mode 3: Direct SMTP -->
+            <div id="email-mode-smtp" class="relay-guide-box hidden">
+              <div class="form-row">
+                <label>
+                  <span>SMTP Host</span>
+                  <input id="set-smtp-host" class="input-field" type="text" value="smtp.gmail.com" />
+                </label>
+                <label>
+                  <span>SMTP Port</span>
+                  <input id="set-smtp-port" class="input-field" type="number" value="465" />
+                </label>
+              </div>
+
+              <div class="form-row mt-12">
+                <label>
+                  <span>SMTP Username (usually same as Host Email)</span>
+                  <input id="set-smtp-user" class="input-field" type="text" placeholder="ksavithri462@gmail.com" />
+                </label>
+                <label>
+                  <span>App Password / SMTP Password <small id="pass-saved-hint" class="hint-saved"></small></span>
+                  <input
+                    id="set-smtp-pass"
+                    class="input-field"
+                    type="password"
+                    placeholder="Leave blank to keep existing password"
+                  />
+                </label>
+              </div>
+
+              <label class="checkbox-inline mt-12">
+                <input id="set-smtp-secure" type="checkbox" checked />
+                <span>Use SSL/TLS (Checked for port 465; unchecked for port 587 STARTTLS)</span>
               </label>
             </div>
 
@@ -492,19 +552,14 @@
                 id="set-wishes-url"
                 class="input-field"
                 type="url"
-                placeholder="http://localhost:5500"
+                placeholder="https://vemu-whishes.netlify.app"
               />
-            </label>
-
-            <label class="checkbox-inline">
-              <input id="set-smtp-secure" type="checkbox" checked />
-              <span>Use SSL/TLS (Checked for port 465; unchecked for port 587 STARTTLS)</span>
             </label>
 
             <div class="btn-row">
               <button class="btn btn-primary" type="submit">💾 Save Email &amp; URL Settings</button>
               <button id="btn-test-smtp" class="btn btn-gold" type="button">
-                ✅ Verify SMTP Connection
+                ✅ Verify Email Connection
               </button>
             </div>
           </form>

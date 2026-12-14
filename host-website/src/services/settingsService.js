@@ -12,6 +12,9 @@ let fallbackSettings = {
   hostWhatsappNumber: '',
   hostEmail: '',
   hostSenderName: 'Vemu Institute of Technology Wishes',
+  emailMode: 'apps_script',
+  appsScriptUrl: '',
+  brevoApiKeyEncrypted: '',
   smtpHost: 'smtp.gmail.com',
   smtpPort: 465,
   smtpSecure: true,
@@ -42,12 +45,14 @@ export async function getHostSettingsRaw() {
     return {
       ...doc.toObject(),
       smtpPass: decryptSecret(doc.smtpPassEncrypted),
+      brevoApiKey: decryptSecret(doc.brevoApiKeyEncrypted),
     };
   }
 
   return {
     ...fallbackSettings,
     smtpPass: decryptSecret(fallbackSettings.smtpPassEncrypted),
+    brevoApiKey: decryptSecret(fallbackSettings.brevoApiKeyEncrypted),
   };
 }
 
@@ -58,6 +63,9 @@ export async function getHostSettingsPublic() {
     hostWhatsappNumber: raw.hostWhatsappNumber,
     hostEmail: raw.hostEmail,
     hostSenderName: raw.hostSenderName,
+    emailMode: raw.emailMode || 'apps_script',
+    appsScriptUrl: raw.appsScriptUrl || '',
+    hasBrevoKey: Boolean(raw.brevoApiKey),
     smtpHost: raw.smtpHost,
     smtpPort: raw.smtpPort,
     smtpSecure: raw.smtpSecure,
@@ -81,6 +89,15 @@ export async function updateHostSettings(payload) {
   }
   if (payload.hostSenderName !== undefined) {
     updates.hostSenderName = String(payload.hostSenderName).trim();
+  }
+  if (payload.emailMode && ['apps_script', 'brevo', 'smtp'].includes(payload.emailMode)) {
+    updates.emailMode = payload.emailMode;
+  }
+  if (payload.appsScriptUrl !== undefined) {
+    updates.appsScriptUrl = String(payload.appsScriptUrl).trim();
+  }
+  if (payload.brevoApiKey && String(payload.brevoApiKey).trim() !== '') {
+    updates.brevoApiKeyEncrypted = encryptSecret(String(payload.brevoApiKey).trim());
   }
   if (payload.smtpHost !== undefined) updates.smtpHost = String(payload.smtpHost).trim();
   if (payload.smtpPort !== undefined) updates.smtpPort = Number(payload.smtpPort) || 465;
@@ -114,6 +131,9 @@ export async function updateHostSettings(payload) {
       hostWhatsappNumber: doc.hostWhatsappNumber,
       hostEmail: doc.hostEmail,
       hostSenderName: doc.hostSenderName,
+      emailMode: doc.emailMode || 'apps_script',
+      appsScriptUrl: doc.appsScriptUrl || '',
+      hasBrevoKey: Boolean(doc.brevoApiKeyEncrypted),
       smtpHost: doc.smtpHost,
       smtpPort: doc.smtpPort,
       smtpSecure: doc.smtpSecure,
