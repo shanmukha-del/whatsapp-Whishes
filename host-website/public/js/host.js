@@ -2,6 +2,17 @@
  * VEMU Host Portal Client Controller (Vanilla JS — No React)
  */
 
+const HOST_API_BASE = (function () {
+  const params = new URLSearchParams(window.location.search);
+  const apiOverride = params.get('api');
+  if (apiOverride) return apiOverride.replace(/\/+$/, '');
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.onrender.com')) {
+    return '';
+  }
+  return 'https://vemu-host-portal.onrender.com';
+})();
+
 const state = {
   staff: [],
   wishes: [],
@@ -22,7 +33,8 @@ function showToast(message, type = 'info') {
 }
 
 async function api(url, options = {}) {
-  const resp = await fetch(url, {
+  const targetUrl = url.startsWith('http') ? url : `${HOST_API_BASE}${url}`;
+  const resp = await fetch(targetUrl, {
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options,
   });
