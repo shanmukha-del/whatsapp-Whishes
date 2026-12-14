@@ -61,7 +61,7 @@
           🎨 Poster &amp; Age Message Studio
         </button>
         <button class="tab-btn" data-tab="schedule" type="button">
-          ⏰ 8:30 PM Schedule &amp; Delivery Logs
+          ⏰ Schedule &amp; Delivery Logs
         </button>
         <button class="tab-btn" data-tab="settings" type="button">
           ⚙️ Host WhatsApp &amp; Mail Settings
@@ -135,6 +135,9 @@
               <option value="upcoming7">Special Day in 7 Days</option>
               <option value="married">Has Anniversary Date</option>
             </select>
+            <button id="btn-open-quick-send" class="btn btn-gold" type="button">
+              ⚡ Quick Send
+            </button>
             <button id="btn-open-add-staff" class="btn btn-primary" type="button">
               + Add New Staff
             </button>
@@ -268,23 +271,44 @@
       </div>
     </section>
 
-    <!-- TAB 3: 8:30 PM SCHEDULE & DELIVERY LOGS -->
+    <!-- TAB 3: DYNAMIC SCHEDULE & DELIVERY LOGS -->
     <section id="tab-schedule" class="tab-panel">
       <div class="scheduler-grid">
         <div class="panel-card">
           <h2>Automated Daily Schedule (IST)</h2>
+          <p class="muted-text mb-16">
+            Host can dynamically change the daily analysis &amp; wish dispatch times below. System verifies and re-arms automatically.
+          </p>
+
+          <form id="schedule-time-form" class="schedule-time-box mb-16">
+            <div class="form-row">
+              <label>
+                <span>Daily Analysis Time (IST)</span>
+                <input id="set-analysis-time" class="input-field" type="time" value="20:30" required />
+              </label>
+              <label>
+                <span>Daily Dispatch Time (IST)</span>
+                <input id="set-dispatch-time" class="input-field" type="time" value="00:00" required />
+              </label>
+            </div>
+            <div class="btn-row mt-12">
+              <button class="btn btn-primary" type="submit">💾 Save &amp; Reschedule Times</button>
+              <span id="schedule-live-cron-pill" class="badge-pill mint">Active: 20:30 &amp; 00:00 IST</span>
+            </div>
+          </form>
+
           <div class="timeline-cards">
             <div class="timeline-item">
-              <span class="time-badge">08:30 PM IST</span>
+              <span id="badge-analysis-time" class="time-badge">08:30 PM IST</span>
               <div>
                 <h4>Daily Pre-Day Analysis &amp; Poster Prep</h4>
                 <p>Scans all staff for tomorrow's birthdays &amp; anniversaries, predicts age/seniority ("Pedharikam"), generates personalized messages and posters.</p>
               </div>
             </div>
             <div class="timeline-item">
-              <span class="time-badge ruby">12:00 AM IST</span>
+              <span id="badge-dispatch-time" class="time-badge ruby">12:00 AM IST</span>
               <div>
-                <h4>Exact Midnight Dispatch</h4>
+                <h4>Exact Scheduled Dispatch</h4>
                 <p>Sends pre-prepared poster + heartfelt message + 3D Wishes link directly from Host WhatsApp and Host Email.</p>
               </div>
             </div>
@@ -299,19 +323,29 @@
         </div>
 
         <div class="panel-card">
-          <h2>Manual Triggers &amp; Storage Control</h2>
+          <h2>Quick Send Test &amp; Manual Triggers</h2>
           <p class="muted-text mb-16">
-            Test the daily pipeline immediately at any time without waiting for 8:30 PM or midnight.
+            Run a full end-to-end Quick Send test or trigger daily jobs immediately without waiting.
           </p>
 
           <div class="trigger-stack">
+            <div class="trigger-box inline-box quick-send-highlight">
+              <div>
+                <strong>⚡ Quick Send (Full System Test)</strong>
+                <p class="muted-text">Tests poster generation, WhatsApp, Email &amp; 3D Wishes link in one click.</p>
+              </div>
+              <button id="btn-open-quick-send-2" class="btn btn-gold" type="button">
+                ⚡ Quick Send
+              </button>
+            </div>
+
             <div class="trigger-box">
               <label>
                 <span>Analyze Target Date (defaults to Tomorrow IST)</span>
                 <input id="manual-analyze-date" class="input-field" type="date" />
               </label>
               <button id="btn-run-analyze" class="btn btn-primary" type="button">
-                🔍 Run 8:30 PM Analysis Now
+                🔍 Run Analysis Now
               </button>
             </div>
 
@@ -643,6 +677,61 @@
           <button class="btn btn-primary" type="submit">💾 Save Staff Record</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Quick Send Full System Test Modal -->
+  <div id="quick-send-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qs-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="qs-modal-title">⚡ Quick Send — Full End-to-End Test</h3>
+        <button id="btn-close-qs-modal" class="close-btn" type="button" aria-label="Close modal">&times;</button>
+      </div>
+
+      <p class="muted-text mb-16">
+        Select a staff member and celebration type to immediately test poster generation, WhatsApp delivery, Email delivery, and the 3D Golden Wishes page.
+      </p>
+
+      <form id="quick-send-form" class="form-stack">
+        <div class="form-row">
+          <label>
+            <span>Staff Member *</span>
+            <select id="qs-staff-select" class="input-field" required></select>
+          </label>
+          <label>
+            <span>Celebration Type *</span>
+            <select id="qs-event-type" class="input-field" required>
+              <option value="birthday">🎂 Happy Birthday</option>
+              <option value="anniversary">💍 Happy Anniversary</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-cancel-qs-modal" class="btn btn-outline" type="button">Close</button>
+          <button id="btn-submit-quick-send" class="btn btn-gold" type="submit">⚡ Quick Send Now</button>
+        </div>
+      </form>
+
+      <div id="qs-result-box" class="qs-result-box hidden">
+        <div class="qs-status-grid">
+          <div class="qs-status-item">
+            <span class="qs-label">WhatsApp Delivery</span>
+            <strong id="qs-wa-status">--</strong>
+            <small id="qs-wa-detail" class="staff-sub"></small>
+          </div>
+          <div class="qs-status-item">
+            <span class="qs-label">Email Delivery</span>
+            <strong id="qs-mail-status">--</strong>
+            <small id="qs-mail-detail" class="staff-sub"></small>
+          </div>
+        </div>
+        <div class="qs-actions-row">
+          <a id="qs-wish-link" class="btn btn-primary" target="_blank" rel="noopener">
+            ✨ Open 3D Wishes Page
+          </a>
+        </div>
+      </div>
     </div>
   </div>
 

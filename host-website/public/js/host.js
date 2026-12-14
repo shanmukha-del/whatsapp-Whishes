@@ -126,6 +126,7 @@ async function loadHealthAndSettings() {
     istPill.textContent = `IST: ${health.todayIST}`;
 
     fillSettingsForm(data.settings);
+    renderScheduleTimes(data.settings, data.scheduler);
   } catch (err) {
     showToast(`Failed loading status: ${err.message}`, 'err');
   }
@@ -347,6 +348,30 @@ function initStaffModal() {
 }
 
 /* ==================== POSTER & MESSAGE STUDIO ==================== */
+function formatTime12h(hhmm) {
+  if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return hhmm || '--';
+  const [h, m] = hhmm.split(':').map(Number);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hr12 = h % 12 === 0 ? 12 : h % 12;
+  return `${String(hr12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm} IST`;
+}
+
+function renderScheduleTimes(settings, scheduler) {
+  const analysisHHMM = settings?.analysisTime || scheduler?.analysisTime || '20:30';
+  const dispatchHHMM = settings?.dispatchTime || scheduler?.dispatchTime || '00:00';
+  const aInput = document.getElementById('set-analysis-time');
+  const dInput = document.getElementById('set-dispatch-time');
+  if (aInput) aInput.value = analysisHHMM;
+  if (dInput) dInput.value = dispatchHHMM;
+
+  const badgeA = document.getElementById('badge-analysis-time');
+  const badgeD = document.getElementById('badge-dispatch-time');
+  const livePill = document.getElementById('schedule-live-cron-pill');
+  if (badgeA) badgeA.textContent = formatTime12h(analysisHHMM);
+  if (badgeD) badgeD.textContent = formatTime12h(dispatchHHMM);
+  if (livePill) livePill.textContent = `Active: ${analysisHHMM} & ${dispatchHHMM} IST`;
+}
+
 function populateStudioStaffDropdown() {
   const sel = document.getElementById('studio-staff-select');
   const currentVal = sel.value;
@@ -358,6 +383,20 @@ function populateStudioStaffDropdown() {
     sel.appendChild(opt);
   }
   sel.value = currentVal;
+
+  const qsSel = document.getElementById('qs-staff-select');
+  if (qsSel) {
+    const prevQs = qsSel.value;
+    qsSel.innerHTML =
+      state.staff.length === 0
+        ? `<option value="">No staff found — add a staff member first</option>`
+        : state.staff
+            .map((s) => `<option value="${s._id}">${escapeHtml(s.name)} (${escapeHtml(s.department || s.gender)})</option>`)
+            .join('');
+    if (prevQs && state.staff.some((x) => x._id === prevQs)) {
+      qsSel.value = prevQs;
+    }
+  }
 }
 
 function syncStudioFromSelectedStaff() {
@@ -497,6 +536,25 @@ async function loadWishes() {
 
 function initSchedulerControls() {
   document.getElementById('btn-refresh-wishes').addEventListener('click', loadWishes);
+
+  document.getElementById('schedule-time-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const analysisTime = document.getElementById('set-analysis-time').value;
+      const dispatchTime = document.getElementById('set-dispatch-time').value;
+      const res = await api('/api/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ analysisTime, dispatchTime }),
+      });
+      renderScheduleTimes(res.settings, res.scheduler);
+      showToast(
+        `Schedule verified & armed! Analysis: ${formatTime12h(analysisTime)}, Dispatch: ${formatTime12h(dispatchTime)}`,
+        'ok'
+      );
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
 
   document.getElementById('btn-run-analyze').addEventListener('click', async () => {
     const targetDate = document.getElementById('manual-analyze-date').value;
@@ -807,9 +865,75 @@ function initSettingsForms() {
   });
 }
 
+function initQuickSendModal() {
+  const modal = document.getElementById('quick-send-modal');
+  const openModal = () => {
+    populateStudioStaffDropdown();
+    document.getElementById('qs-result-box').classList.add('hidden');
+    modal.classList.remove('hidden');
+  };
+
+  document.getElementById('btn-open-quick-send')?.addEventListener('click', openModal);
+  document.getElementById('btn-open-quick-send-2')?.addEventListener('click', openModal);
+  document.getElementById('btn-close-qs-modal')?.addEventListener('click', () => modal.classList.add('hidden'));
+  document.getElementById('btn-cancel-qs-modal')?.addEventListener('click', () => modal.classList.add('hidden'));
+
+  document.getElementById('quick-send-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const staffId = document.getElementById('qs-staff-select').value;
+    const eventType = document.getElementById('qs-event-type').value;
+    if (!staffId) {
+      showToast('Please add/select a staff member first.', 'err');
+      return;
+    }
+
+    const btn = document.getElementById('btn-submit-quick-send');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Sending...';
+
+    try {
+      const res = await api('/api/wishes/send-instant', {
+        method: 'POST',
+        body: JSON.stringify({ staffId, eventType }),
+      });
+      const w = res.wish;
+      document.getElementById('qs-wa-status').textContent =
+        w.whatsappStatus === 'sent' ? '✅ Sent via WhatsApp' : `❌ ${w.whatsappStatus}`;
+      document.getElementById('qs-wa-detail').textContent =
+        w.whatsappStatus === 'sent'
+          ? `From +${w.senderWhatsappUsed} to +${w.whatsappNumber}`
+          : w.whatsappError || '';
+
+      document.getElementById('qs-mail-status').textContent =
+        w.emailStatus === 'sent' ? '✅ Sent via Email' : `❌ ${w.emailStatus}`;
+      document.getElementById('qs-mail-detail').textContent =
+        w.emailStatus === 'sent'
+          ? `From ${w.senderEmailUsed} to ${w.email}`
+          : w.emailError || '';
+
+      const linkEl = document.getElementById('qs-wish-link');
+      linkEl.href = w.wishLink;
+      document.getElementById('qs-result-box').classList.remove('hidden');
+
+      showToast(
+        `Quick Send done! WhatsApp: ${w.whatsappStatus}, Email: ${w.emailStatus}`,
+        w.status === 'sent' ? 'ok' : 'info'
+      );
+      await loadWishes();
+    } catch (err) {
+      showToast(err.message, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  });
+}
+
 async function init() {
   initTabs();
   initStaffModal();
+  initQuickSendModal();
   initStudio();
   initSchedulerControls();
   initSettingsForms();

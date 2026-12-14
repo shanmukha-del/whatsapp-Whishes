@@ -21,7 +21,15 @@ let fallbackSettings = {
   smtpUser: '',
   smtpPassEncrypted: '',
   wishesSiteUrl: process.env.WISHES_SITE_URL || 'http://localhost:5500',
+  analysisTime: '20:30',
+  dispatchTime: '00:00',
 };
+
+function normalizeHHMM(val, fallback) {
+  const s = String(val || '').trim();
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) return s;
+  return fallback;
+}
 
 export function normalizePhoneDigits(raw) {
   if (!raw) return '';
@@ -72,6 +80,8 @@ export async function getHostSettingsPublic() {
     smtpUser: raw.smtpUser,
     hasSmtpPass: Boolean(raw.smtpPass),
     wishesSiteUrl: raw.wishesSiteUrl,
+    analysisTime: raw.analysisTime || '20:30',
+    dispatchTime: raw.dispatchTime || '00:00',
     updatedAt: raw.updatedAt || null,
   };
 }
@@ -105,6 +115,18 @@ export async function updateHostSettings(payload) {
   if (payload.smtpUser !== undefined) updates.smtpUser = String(payload.smtpUser).trim();
   if (payload.wishesSiteUrl !== undefined) {
     updates.wishesSiteUrl = String(payload.wishesSiteUrl).trim().replace(/\/+$/, '');
+  }
+  if (payload.analysisTime !== undefined) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(payload.analysisTime).trim())) {
+      throw new Error('Analysis Time must be in HH:MM (24-hour) format.');
+    }
+    updates.analysisTime = String(payload.analysisTime).trim();
+  }
+  if (payload.dispatchTime !== undefined) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(payload.dispatchTime).trim())) {
+      throw new Error('Dispatch Time must be in HH:MM (24-hour) format.');
+    }
+    updates.dispatchTime = String(payload.dispatchTime).trim();
   }
 
   // Only overwrite password if a non-empty new password was entered
@@ -140,6 +162,8 @@ export async function updateHostSettings(payload) {
       smtpUser: doc.smtpUser,
       hasSmtpPass: Boolean(doc.smtpPassEncrypted),
       wishesSiteUrl: doc.wishesSiteUrl,
+      analysisTime: doc.analysisTime || '20:30',
+      dispatchTime: doc.dispatchTime || '00:00',
       updatedAt: doc.updatedAt,
     };
   }

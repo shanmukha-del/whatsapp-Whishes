@@ -31,8 +31,28 @@ let dispatchInProgress = false;
 let catchupInProgress = false;
 let lastCatchupCheckAt = 0;
 
+let analysisCronTask = null;
+let dispatchCronTask = null;
+let cleanupCronTask = null;
+
+function parseHHMM(raw, fallback = '20:30') {
+  const clean = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(raw || '').trim())
+    ? String(raw).trim()
+    : fallback;
+  const [hour, minute] = clean.split(':').map(Number);
+  return {
+    hhmm: clean,
+    hour,
+    minute,
+    totalMinutes: hour * 60 + minute,
+    cronExpr: `${minute} ${hour} * * *`,
+  };
+}
+
 const schedulerRuntime = {
   timezone: APP_TZ,
+  analysisTime: '20:30',
+  dispatchTime: '00:00',
   analysisCron: '30 20 * * *',
   dispatchCron: '0 0 * * *',
   cleanupCron: '15 * * * *',
@@ -371,22 +391,26 @@ export async function runSchedulerCatchupIfNeeded() {
     const ist = getZonedParts(new Date(), APP_TZ);
     const todayIso = ist.isoDate;
     const tomorrowIso = getTomorrowIsoIST();
+    const currentMinutes = ist.hour * 60 + ist.minute;
 
-    // After 8:30 PM IST, ensure tomorrow's analysis has run
+    const analysisCfg = parseHHMM(schedulerRuntime.analysisTime, '20:30');
+    const dispatchCfg = parseHHMM(schedulerRuntime.dispatchTime, '00:00');
+
+    // After configured analysisTime IST, ensure tomorrow's analysis has run
     if (
-      (ist.hour > 20 || (ist.hour === 20 && ist.minute >= 30)) &&
+      currentMinutes >= analysisCfg.totalMinutes &&
       schedulerRuntime.lastAnalysisRun?.targetDate !== tomorrowIso
     ) {
       await analyzeAndPrepareForDate(tomorrowIso);
     }
 
-    // If today's wishes are still in 'scheduled' state (e.g. missed 00:00 while server slept), dispatch once WA has connected or 25s grace elapsed
+    // After configured dispatchTime IST, if today's wishes are still 'scheduled', dispatch once WA has connected or 25s grace elapsed
     const scheduledTodayCount = await ScheduledWish.countDocuments({
       eventDate: todayIso,
       status: 'scheduled',
     });
 
-    if (scheduledTodayCount > 0) {
+    if (scheduledTodayCount > 0 && currentMinutes >= dispatchCfg.totalMinutes) {
       const waConnected = getWhatsAppStatus().status === 'connected';
       const graceElapsed = Date.now() - BOOTED_AT > 25000;
       if (waConnected || graceElapsed) {
@@ -500,35 +524,63 @@ export async function sendInstantWish({ staffId, eventType = 'birthday' }) {
 }
 
 /**
- * Starts the 8:30 PM analysis cron, 12:00 AM midnight dispatch cron, and 24-hour image cleanup cron.
+ * Dynamically arms/re-arms the daily analysis & dispatch cron jobs from HostSettings in MongoDB Atlas.
  */
-export function startSchedulerJobs() {
-  if (schedulerRuntime.jobsStarted) return;
+export async function rescheduleJobsFromSettings() {
+  const settings = await getHostSettingsRaw();
+  const analysisCfg = parseHHMM(settings.analysisTime, '20:30');
+  const dispatchCfg = parseHHMM(settings.dispatchTime, '00:00');
 
-  // Every day at 8:30 PM IST: analyze tomorrow's birthdays & anniversaries and prepare posters/messages
-  cron.schedule(
-    schedulerRuntime.analysisCron,
+  if (analysisCronTask) {
+    analysisCronTask.stop();
+    analysisCronTask = null;
+  }
+  if (dispatchCronTask) {
+    dispatchCronTask.stop();
+    dispatchCronTask = null;
+  }
+
+  schedulerRuntime.analysisTime = analysisCfg.hhmm;
+  schedulerRuntime.dispatchTime = dispatchCfg.hhmm;
+  schedulerRuntime.analysisCron = analysisCfg.cronExpr;
+  schedulerRuntime.dispatchCron = dispatchCfg.cronExpr;
+
+  analysisCronTask = cron.schedule(
+    analysisCfg.cronExpr,
     () => {
       analyzeAndPrepareForDate(getTomorrowIsoIST()).catch((err) => {
-        console.error('[Cron 8:30PM] Error:', err.message);
+        console.error(`[Cron Analysis ${analysisCfg.hhmm}] Error:`, err.message);
       });
     },
     { timezone: APP_TZ }
   );
 
-  // Every night at 12:00 AM midnight IST: dispatch today's prepared wishes to personal WhatsApp + Mail
-  cron.schedule(
-    schedulerRuntime.dispatchCron,
+  dispatchCronTask = cron.schedule(
+    dispatchCfg.cronExpr,
     () => {
       dispatchWishesForDate(getTodayIsoIST()).catch((err) => {
-        console.error('[Cron 12:00AM] Error:', err.message);
+        console.error(`[Cron Dispatch ${dispatchCfg.hhmm}] Error:`, err.message);
       });
     },
     { timezone: APP_TZ }
   );
 
+  console.log(
+    `[Scheduler] Dynamic schedule armed (${APP_TZ}): Analysis=${analysisCfg.hhmm} (${analysisCfg.cronExpr}), Dispatch=${dispatchCfg.hhmm} (${dispatchCfg.cronExpr})`
+  );
+  return getSchedulerStatus();
+}
+
+/**
+ * Starts the dynamic analysis cron, dynamic dispatch cron, and hourly 24-hour image cleanup cron.
+ */
+export async function startSchedulerJobs() {
+  if (schedulerRuntime.jobsStarted) return;
+
+  await rescheduleJobsFromSettings();
+
   // Every hour at :15: wipe temporary generated images older than 24h after send
-  cron.schedule(
+  cleanupCronTask = cron.schedule(
     schedulerRuntime.cleanupCron,
     async () => {
       try {
@@ -545,7 +597,4 @@ export function startSchedulerJobs() {
   );
 
   schedulerRuntime.jobsStarted = true;
-  console.log(
-    `[Scheduler] Armed in ${APP_TZ}: 8:30 PM analysis (${schedulerRuntime.analysisCron}), 12:00 AM dispatch (${schedulerRuntime.dispatchCron}), hourly 24h image cleanup.`
-  );
 }

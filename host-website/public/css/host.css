@@ -822,6 +822,67 @@ body {
   font-size: 12px;
 }
 
+.schedule-time-box {
+  background: linear-gradient(135deg, #fffaf3 0%, #fff4f6 100%);
+  border: 1px solid var(--border-gold);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.schedule-time-box label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.schedule-time-box label > span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.quick-send-highlight {
+  background: linear-gradient(135deg, #fffbeb 0%, #fff7ed 100%);
+  border-color: rgba(217, 119, 6, 0.42);
+}
+
+.qs-result-box {
+  margin-top: 18px;
+  background: #fffaf3;
+  border: 1px solid var(--border-gold);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.qs-status-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.qs-status-item {
+  background: #ffffff;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qs-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.qs-actions-row {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+}
+
 .error-text {
   color: #be123c;
   font-size: 13px;
@@ -995,7 +1056,7 @@ body {
 }
 
 @media (max-width: 640px) {
-  .kpi-grid, .form-row { grid-template-columns: 1fr; }
+  .kpi-grid, .form-row, .qs-status-grid { grid-template-columns: 1fr; }
   .topbar-inner, .nav-tabs, .main-container, .apex-footer {
     padding-left: 12px;
     padding-right: 12px;

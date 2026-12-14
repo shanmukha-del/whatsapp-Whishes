@@ -69,6 +69,16 @@ const hostSettingsSchema = new mongoose.Schema(
       default: process.env.WISHES_SITE_URL || 'http://localhost:5500',
       trim: true,
     },
+    analysisTime: {
+      type: String,
+      default: '20:30',
+      match: [/^([01]\d|2[0-3]):[0-5]\d$/, 'analysisTime must be HH:MM'],
+    },
+    dispatchTime: {
+      type: String,
+      default: '00:00',
+      match: [/^([01]\d|2[0-3]):[0-5]\d$/, 'dispatchTime must be HH:MM'],
+    },
   },
   {
     timestamps: true,

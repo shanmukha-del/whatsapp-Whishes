@@ -11,7 +11,10 @@ import {
   startWhatsAppSession,
   resetWhatsAppSession,
 } from '../services/whatsappService.js';
-import { getSchedulerStatus } from '../services/schedulerService.js';
+import {
+  getSchedulerStatus,
+  rescheduleJobsFromSettings,
+} from '../services/schedulerService.js';
 
 const router = Router();
 
@@ -32,13 +35,17 @@ router.get('/', async (_req, res) => {
 router.put('/', async (req, res) => {
   try {
     const updated = await updateHostSettings(req.body || {});
+    if (req.body?.analysisTime !== undefined || req.body?.dispatchTime !== undefined) {
+      await rescheduleJobsFromSettings();
+    }
     res.json({
       ok: true,
       settings: updated,
       whatsapp: getWhatsAppStatus(),
+      scheduler: getSchedulerStatus(),
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(400).json({ error: err.message });
   }
 });
 

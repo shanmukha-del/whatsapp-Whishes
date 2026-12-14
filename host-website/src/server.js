@@ -63,7 +63,7 @@ app.get('*', (req, res, next) => {
 async function bootstrap() {
   await connectDatabase();
   await cleanupExpiredPosters().catch(() => {});
-  startSchedulerJobs();
+  await startSchedulerJobs();
   restoreWhatsAppIfLinked().catch((err) => {
     console.warn('[WhatsApp] Auto-restore warning:', err.message);
   });
