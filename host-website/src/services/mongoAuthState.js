@@ -34,8 +34,8 @@ export async function clearMongoAuthState() {
 }
 
 /**
- * MongoDB Atlas-backed Baileys multi-device auth state.
- * Keeps Host WhatsApp linked across Render Free restarts, sleeps, and redeploys.
+ * MongoDB Atlas-backed Baileys v7.x multi-device auth state.
+ * Keeps Host WhatsApp linked across Render restarts, sleeps, and redeploys.
  */
 export async function useMongoDBAuthState() {
   const writeData = (data, file) => {
@@ -103,6 +103,41 @@ export async function useMongoDBAuthState() {
             }
           }
           await Promise.all(tasks);
+        },
+        clear: async () => {
+          await WhatsAppAuth.deleteMany({ key: { $ne: 'creds.json' } });
+        },
+        list: async function* (type) {
+          const prefix = `${fixKey(type)}-`;
+          const docs = await WhatsAppAuth.find({
+            key: { $regex: `^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}` },
+          }).lean();
+          for (const doc of docs) {
+            const rawId = doc.key.slice(prefix.length).replace(/\.json$/, '');
+            let value = null;
+            try {
+              value = JSON.parse(doc.data, BufferJSON.reviver);
+            } catch {
+              value = null;
+            }
+            if (type === 'app-state-sync-key' && value) {
+              value = proto.Message.AppStateSyncKeyData.fromObject(value);
+            }
+            if (value !== null && value !== undefined) {
+              yield [rawId, value];
+            }
+          }
+        },
+        listIds: async function* (type) {
+          const prefix = `${fixKey(type)}-`;
+          const docs = await WhatsAppAuth.find({
+            key: { $regex: `^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}` },
+          })
+            .select('key')
+            .lean();
+          for (const doc of docs) {
+            yield doc.key.slice(prefix.length).replace(/\.json$/, '');
+          }
         },
       },
     },

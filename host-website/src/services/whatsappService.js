@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import pino from 'pino';
 import QRCode from 'qrcode';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as baileysPkg from '@whiskeysockets/baileys';
 import { getHostSettingsRaw, normalizePhoneDigits } from './settingsService.js';
 import { getDatabaseStatus } from '../config/db.js';
@@ -17,13 +18,17 @@ const __dirname = path.dirname(__filename);
 const AUTH_DIR = path.resolve(__dirname, '../../auth_info_baileys');
 
 const makeWASocket =
-  baileysPkg.default?.default || baileysPkg.default || baileysPkg.makeWASocket;
+  baileysPkg.makeWASocket || baileysPkg.default?.default || baileysPkg.default;
 const {
   useMultiFileAuthState,
   DisconnectReason,
+  fetchLatestWaWebVersion,
   fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore,
   Browsers,
 } = baileysPkg;
+
+const waLogger = pino({ level: 'silent' });
 
 let sock = null;
 let isStarting = false;
@@ -81,16 +86,29 @@ export async function startWhatsAppSession({ pairWithNumber = '' } = {}) {
       : await useMultiFileAuthState(AUTH_DIR);
     let version;
     try {
-      const latest = await fetchLatestBaileysVersion();
-      version = latest.version;
+      const waWeb = await fetchLatestWaWebVersion();
+      if (waWeb?.version) {
+        version = waWeb.version;
+      } else {
+        const latest = await fetchLatestBaileysVersion();
+        version = latest?.version;
+      }
     } catch {
-      version = undefined;
+      try {
+        const latest = await fetchLatestBaileysVersion();
+        version = latest?.version;
+      } catch {
+        version = undefined;
+      }
     }
 
     const socket = makeWASocket({
       version,
-      auth: state,
-      logger: pino({ level: 'silent' }),
+      auth: {
+        creds: state.creds,
+        keys: makeCacheableSignalKeyStore(state.keys, waLogger),
+      },
+      logger: waLogger,
       browser: Browsers.ubuntu('VEMU Wishes Host'),
       printQRInTerminal: false,
       markOnlineOnConnect: false,
@@ -272,24 +290,55 @@ export async function sendWhatsAppWish({ toNumber, caption, imageBuffer }) {
 
   let targetJid = `${digits}@s.whatsapp.net`;
   try {
-    const [exists] = await sock.onWhatsApp(digits);
-    if (exists && exists.exists && exists.jid) {
+    const resList = await sock.onWhatsApp(targetJid);
+    const exists = Array.isArray(resList) ? resList[0] : null;
+    if (exists && exists.exists && exists.jid && !exists.jid.endsWith('@lid')) {
       targetJid = exists.jid;
-    } else if (exists && !exists.exists) {
+    } else if (Array.isArray(resList) && resList.length === 0) {
       throw new Error(`Number +${digits} is not registered on WhatsApp.`);
     }
   } catch (err) {
     if (err.message.includes('not registered')) throw err;
   }
 
-  if (imageBuffer && imageBuffer.length > 0) {
-    await sock.sendMessage(targetJid, {
-      image: imageBuffer,
-      caption,
-      mimetype: 'image/png',
+  try {
+    if (imageBuffer && imageBuffer.length > 0) {
+      await sock.sendMessage(targetJid, {
+        image: imageBuffer,
+        caption,
+        mimetype: 'image/png',
+      });
+    } else {
+      await sock.sendMessage(targetJid, { text: caption });
+    }
+  } catch (err) {
+    console.error('[WhatsApp] sendMessage failed:', {
+      targetJid,
+      message: err.message,
+      statusCode: err.output?.statusCode,
+      data: err.data,
     });
-  } else {
-    await sock.sendMessage(targetJid, { text: caption });
+    // Retry once as lightweight JPEG if PNG buffer hit a media/request error
+    if (imageBuffer && imageBuffer.length > 0) {
+      try {
+        const img = await loadImage(imageBuffer);
+        const c = createCanvas(img.width, img.height);
+        c.getContext('2d').drawImage(img, 0, 0);
+        const jpegBuf = c.toBuffer('image/jpeg', 92);
+        await sock.sendMessage(targetJid, {
+          image: jpegBuf,
+          caption,
+          mimetype: 'image/jpeg',
+        });
+        return {
+          deliveredFrom: waState.connectedNumber || configuredHostPhone,
+          toJid: targetJid,
+        };
+      } catch (retryErr) {
+        console.error('[WhatsApp] JPEG retry failed:', retryErr.message);
+      }
+    }
+    throw err;
   }
 
   return {
