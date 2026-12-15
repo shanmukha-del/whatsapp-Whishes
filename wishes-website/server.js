@@ -33,5 +33,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`🎉 VEMU 3D Wishes Site running at http://localhost:${PORT}`);
+  console.log(`VEMU 3D Wishes Site running at http://localhost:${PORT}`);
 });

@@ -423,6 +423,9 @@ body {
 }
 
 .cannon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: #fff9eb;
   border: 1px solid rgba(217, 119, 6, 0.32);
   color: #92400e;

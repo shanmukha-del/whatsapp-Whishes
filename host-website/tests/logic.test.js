@@ -13,6 +13,11 @@ import { encryptSecret, decryptSecret } from '../src/utils/crypto.js';
 import { normalizePhoneDigits } from '../src/services/settingsService.js';
 import { generatePersonalizedPoster } from '../src/services/posterService.js';
 import { selectTopWishIds } from '../src/routes/wishRoutes.js';
+import {
+  normalizeIsoDateInput,
+  normalizeStaffRecord,
+  planBulkStaffOperations,
+} from '../src/utils/staffValidation.js';
 
 test('dateUtils: exact age calculation for K. Shanmukhaswaroop (DOB 2007-07-20)', () => {
   assert.equal(calculateAgeOnDate('2007-07-20', '2027-07-20'), 20);
@@ -120,4 +125,37 @@ test('wishRoutes: selectTopWishIds orders by eventDate desc then createdAt desc'
     { _id: 'd', eventDate: '2026-12-13', createdAt: '2026-12-13T12:00:00Z' },
   ];
   assert.deepEqual(selectTopWishIds(sample, 3), ['c', 'b', 'a']);
+});
+
+test('staffValidation: normalizes DD-MM-YYYY dates & plans efficient MongoDB bulk operations', () => {
+  assert.equal(normalizeIsoDateInput('20-07-2007'), '2007-07-20');
+  assert.equal(normalizeIsoDateInput('15/08/1982'), '1982-08-15');
+
+  const norm = normalizeStaffRecord({
+    name: ' Dr. P. Rao ',
+    gender: 'm',
+    dob: '15/08/1982',
+    whatsappNumber: '9876543210',
+    email: 'PRao@VEMU.ORG ',
+    joinedYear: '2015',
+  });
+  assert.equal(norm.gender, 'Male');
+  assert.equal(norm.dob, '1982-08-15');
+  assert.equal(norm.whatsappNumber, '919876543210');
+  assert.equal(norm.email, 'prao@vemu.org');
+
+  const existing = [{ _id: 'id1', email: 'old@vemu.org', whatsappNumber: '919999999999' }];
+  const planSkip = planBulkStaffOperations(
+    [
+      { name: 'New User', gender: 'Female', dob: '1998-05-01', whatsappNumber: '9876501234', email: 'new@vemu.org' },
+      { name: 'Existing User', gender: 'Male', dob: '1980-01-01', whatsappNumber: '919999999999', email: 'old@vemu.org' },
+      { name: '', gender: 'Male', dob: 'bad-date', whatsappNumber: '123', email: 'bad' },
+    ],
+    existing,
+    'skip'
+  );
+  assert.equal(planSkip.insertedCount, 1);
+  assert.equal(planSkip.skippedCount, 1);
+  assert.equal(planSkip.failedCount, 1);
+  assert.equal(planSkip.operations.length, 1);
 });

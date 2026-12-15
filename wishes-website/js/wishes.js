@@ -131,24 +131,24 @@ async function loadWishData() {
 function renderWish(wish) {
   const isAnniversary = wish.eventType === 'anniversary';
 
-  document.title = `${wish.staffName} — VEMU Golden ${isAnniversary ? 'Anniversary' : 'Birthday'} Wishes`;
+  document.title = `${wish.staffName} - VEMU Golden ${isAnniversary ? 'Anniversary' : 'Birthday'} Wishes`;
   els.eventBadge.textContent = isAnniversary
-    ? '💍 GOLDEN ANNIVERSARY CELEBRATION'
-    : '🎂 GOLDEN BIRTHDAY CELEBRATION';
+    ? 'GOLDEN ANNIVERSARY CELEBRATION'
+    : 'GOLDEN BIRTHDAY CELEBRATION';
 
   if (isAnniversary && wish.milestoneYears) {
-    els.milestoneBadge.textContent = `🥂 ${ordinal(wish.milestoneYears)} Wedding Milestone`;
+    els.milestoneBadge.textContent = `${ordinal(wish.milestoneYears)} Wedding Milestone`;
   } else if (wish.age) {
-    els.milestoneBadge.textContent = `✨ ${ordinal(wish.age)} Year Milestone`;
+    els.milestoneBadge.textContent = `${ordinal(wish.age)} Year Milestone`;
   } else {
-    els.milestoneBadge.textContent = `✨ ${wish.profile?.badgeText || 'Special Day'}`;
+    els.milestoneBadge.textContent = `${wish.profile?.badgeText || 'Special Day'}`;
   }
 
   els.salutation.textContent = wish.salutationLine || `Dear ${wish.staffName},`;
   els.nameShadow.textContent = wish.staffName;
   els.nameFace.textContent = wish.staffName;
   els.headlineSub.textContent = wish.headline;
-  els.tierPill.textContent = `🌟 ${wish.profile?.tierLabel || 'Honored VEMU Contributor'}`;
+  els.tierPill.textContent = wish.profile?.tierLabel || 'Honored VEMU Contributor';
 
   els.card1Title.textContent = isAnniversary
     ? 'Blessings of Togetherness & Grace'

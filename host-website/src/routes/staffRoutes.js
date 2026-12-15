@@ -4,6 +4,12 @@ import { ScheduledWish } from '../models/ScheduledWish.js';
 import { getDatabaseStatus } from '../config/db.js';
 import { normalizePhoneDigits } from '../services/settingsService.js';
 import {
+  normalizeIsoDateInput,
+  normalizeStaffRecord,
+  planBulkStaffOperations,
+  validateStaffPayload,
+} from '../utils/staffValidation.js';
+import {
   calculateAgeOnDate,
   getTodayIsoIST,
   parseDateParts,
@@ -20,41 +26,6 @@ function ensureDb(res) {
     return false;
   }
   return true;
-}
-
-function validateStaffPayload(body, isUpdate = false) {
-  const errors = [];
-  if (!isUpdate || body.name !== undefined) {
-    if (!body.name || !String(body.name).trim()) errors.push('Name is required.');
-  }
-  if (!isUpdate || body.gender !== undefined) {
-    if (!['Male', 'Female', 'Other'].includes(body.gender)) {
-      errors.push('Gender must be Male, Female, or Other.');
-    }
-  }
-  if (!isUpdate || body.dob !== undefined) {
-    if (!body.dob || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.dob).trim())) {
-      errors.push('Date of Birth (YYYY-MM-DD) is required.');
-    }
-  }
-  if (body.anniversaryDate !== undefined && body.anniversaryDate !== '') {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.anniversaryDate).trim())) {
-      errors.push('Anniversary Date must be YYYY-MM-DD or left blank.');
-    }
-  }
-  if (!isUpdate || body.whatsappNumber !== undefined) {
-    const digits = normalizePhoneDigits(body.whatsappNumber);
-    if (!digits || digits.length < 10) {
-      errors.push('Valid WhatsApp number (at least 10 digits) is required.');
-    }
-  }
-  if (!isUpdate || body.email !== undefined) {
-    const email = String(body.email || '').trim();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      errors.push('Valid personal Email address is required.');
-    }
-  }
-  return errors;
 }
 
 function daysUntilNextOccurrence(dateStr, todayIso) {
@@ -112,21 +83,44 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    const created = await Staff.create({
-      name: String(req.body.name).trim(),
-      gender: req.body.gender,
-      dob: String(req.body.dob).trim(),
-      anniversaryDate: req.body.anniversaryDate ? String(req.body.anniversaryDate).trim() : '',
-      whatsappNumber: normalizePhoneDigits(req.body.whatsappNumber),
-      email: String(req.body.email).trim().toLowerCase(),
-      designation: String(req.body.designation || '').trim(),
-      department: String(req.body.department || '').trim(),
-      joinedYear: req.body.joinedYear ? Number(req.body.joinedYear) : null,
-      notes: String(req.body.notes || '').trim(),
-      isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : true,
-    });
+    const clean = normalizeStaffRecord(req.body);
+    const created = await Staff.create(clean);
 
     res.status(201).json({ staff: created });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/bulk', async (req, res) => {
+  if (!ensureDb(res)) return;
+  const rawRecords = Array.isArray(req.body?.records) ? req.body.records : null;
+  if (!rawRecords || rawRecords.length === 0) {
+    return res.status(400).json({ error: 'Provide at least one staff row to import.' });
+  }
+  if (rawRecords.length > 1000) {
+    return res.status(400).json({ error: 'Maximum 1000 staff rows allowed per Excel upload.' });
+  }
+
+  const duplicateMode = req.body?.duplicateMode === 'update' ? 'update' : 'skip';
+
+  try {
+    const existingStaff = await Staff.find({}, { _id: 1, whatsappNumber: 1, email: 1 }).lean();
+    const plan = planBulkStaffOperations(rawRecords, existingStaff, duplicateMode);
+
+    if (plan.operations.length > 0) {
+      await Staff.bulkWrite(plan.operations, { ordered: false });
+    }
+
+    res.status(201).json({
+      ok: true,
+      totalReceived: rawRecords.length,
+      insertedCount: plan.insertedCount,
+      updatedCount: plan.updatedCount,
+      skippedCount: plan.skippedCount,
+      failedCount: plan.failedCount,
+      rowErrors: plan.rowErrors.slice(0, 50),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -143,10 +137,10 @@ router.put('/:id', async (req, res) => {
     const updates = {};
     if (req.body.name !== undefined) updates.name = String(req.body.name).trim();
     if (req.body.gender !== undefined) updates.gender = req.body.gender;
-    if (req.body.dob !== undefined) updates.dob = String(req.body.dob).trim();
+    if (req.body.dob !== undefined) updates.dob = normalizeIsoDateInput(req.body.dob);
     if (req.body.anniversaryDate !== undefined) {
       updates.anniversaryDate = req.body.anniversaryDate
-        ? String(req.body.anniversaryDate).trim()
+        ? normalizeIsoDateInput(req.body.anniversaryDate)
         : '';
     }
     if (req.body.whatsappNumber !== undefined) {

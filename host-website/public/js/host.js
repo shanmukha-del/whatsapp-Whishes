@@ -13,9 +13,20 @@ const HOST_API_BASE = (function () {
   return 'https://vemu-host-portal.onrender.com';
 })();
 
+const SVG_ICONS = {
+  phone: '<svg class="ui-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>',
+  mail: '<svg class="ui-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
+  eye: '<svg class="ui-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+  send: '<svg class="ui-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
+  edit: '<svg class="ui-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+  trash: '<svg class="ui-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+};
+
 const state = {
   staff: [],
   wishes: [],
+  excelRows: [],
+  excelFilename: '',
   settings: null,
   database: { connected: false },
   whatsapp: { status: 'disconnected' },
@@ -183,24 +194,24 @@ function renderStaffTable() {
   }
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">No staff members found. Click <strong>+ Add New Staff</strong> to get started!</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">No staff members found. Click <strong>Add New Staff</strong> or <strong>Import Excel</strong> to get started!</td></tr>`;
     return;
   }
 
   tbody.innerHTML = filtered
     .map((s) => {
-      const roleInfo = [s.designation, s.department].filter(Boolean).join(' • ') || 'Staff Member';
+      const roleInfo = [s.designation, s.department].filter(Boolean).join(' | ') || 'Staff Member';
       const nextBday =
         s.daysUntilBirthday === 0
-          ? `<span class="badge-pill ruby">🎂 Today!</span>`
+          ? `<span class="badge-pill ruby">Birthday Today</span>`
           : s.daysUntilBirthday === 1
-          ? `<span class="badge-pill gold">🎂 Tomorrow (8:30PM Queue)</span>`
-          : `<span class="badge-pill muted">🎂 in ${s.daysUntilBirthday}d</span>`;
+          ? `<span class="badge-pill gold">Birthday Tomorrow</span>`
+          : `<span class="badge-pill muted">Birthday in ${s.daysUntilBirthday}d</span>`;
 
       const nextAnni = s.anniversaryDate
         ? s.daysUntilAnniversary === 0
-          ? `<span class="badge-pill ruby">💍 Today!</span>`
-          : `<span class="badge-pill gold">💍 in ${s.daysUntilAnniversary}d</span>`
+          ? `<span class="badge-pill ruby">Anniversary Today</span>`
+          : `<span class="badge-pill gold">Anniversary in ${s.daysUntilAnniversary}d</span>`
         : '';
 
       return `
@@ -216,8 +227,8 @@ function renderStaffTable() {
           <td>${escapeHtml(s.dob)}</td>
           <td>${s.anniversaryDate ? escapeHtml(s.anniversaryDate) : '<span class="staff-sub">Not Set</span>'}</td>
           <td>
-            <div>📱 +${escapeHtml(s.whatsappNumber)}</div>
-            <div class="staff-sub">✉️ ${escapeHtml(s.email)}</div>
+            <div>${SVG_ICONS.phone} +${escapeHtml(s.whatsappNumber)}</div>
+            <div class="staff-sub">${SVG_ICONS.mail} ${escapeHtml(s.email)}</div>
           </td>
           <td>
             <div>${nextBday}</div>
@@ -225,15 +236,15 @@ function renderStaffTable() {
           </td>
           <td class="text-right">
             <div class="row-actions">
-              <button class="btn btn-sm btn-outline" onclick="previewStaff('${s._id}', 'birthday')">🎂 Preview</button>
-              <button class="btn btn-sm btn-gold" onclick="sendInstant('${s._id}', 'birthday')">🚀 Send Bday</button>
+              <button class="btn btn-sm btn-outline" onclick="previewStaff('${s._id}', 'birthday')">${SVG_ICONS.eye} Preview</button>
+              <button class="btn btn-sm btn-gold" onclick="sendInstant('${s._id}', 'birthday')">${SVG_ICONS.send} Send Bday</button>
               ${
                 s.anniversaryDate
-                  ? `<button class="btn btn-sm btn-gold" onclick="sendInstant('${s._id}', 'anniversary')">💍 Send Anni</button>`
+                  ? `<button class="btn btn-sm btn-gold" onclick="sendInstant('${s._id}', 'anniversary')">${SVG_ICONS.send} Send Anni</button>`
                   : ''
               }
-              <button class="btn btn-sm btn-outline" onclick="openEditStaff('${s._id}')">✏️ Edit</button>
-              <button class="btn btn-sm btn-danger-soft" onclick="deleteStaff('${s._id}', '${escapeHtml(s.name)}')">🗑️</button>
+              <button class="btn btn-sm btn-outline" onclick="openEditStaff('${s._id}')">${SVG_ICONS.edit} Edit</button>
+              <button class="btn btn-sm btn-danger-soft" onclick="deleteStaff('${s._id}', '${escapeHtml(s.name)}')" aria-label="Delete">${SVG_ICONS.trash}</button>
             </div>
           </td>
         </tr>`;
@@ -509,7 +520,7 @@ async function loadWishes() {
             <td><strong>${escapeHtml(w.eventDate)}</strong></td>
             <td>
               <strong>${escapeHtml(w.staffName)}</strong>
-              <div class="staff-sub">${w.eventType === 'anniversary' ? '💍 Anniversary' : '🎂 Birthday'}</div>
+              <div class="staff-sub">${w.eventType === 'anniversary' ? 'Anniversary' : 'Birthday'}</div>
             </td>
             <td>${w.age !== null ? `${w.age} yrs` : '--'}</td>
             <td>
@@ -523,7 +534,7 @@ async function loadWishes() {
             <td><span class="badge-pill ${imgCls}">${imgLabel}</span></td>
             <td class="text-right">
               <a class="btn btn-sm btn-outline" href="${escapeHtml(w.wishLink)}" target="_blank" rel="noopener">
-                ✨ Open 3D Wish
+                Open 3D Wish
               </a>
             </td>
           </tr>`;
@@ -890,7 +901,7 @@ function initQuickSendModal() {
     const btn = document.getElementById('btn-submit-quick-send');
     const origText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = '⏳ Sending...';
+    btn.textContent = 'Sending...';
 
     try {
       const res = await api('/api/wishes/send-instant', {
@@ -899,14 +910,14 @@ function initQuickSendModal() {
       });
       const w = res.wish;
       document.getElementById('qs-wa-status').textContent =
-        w.whatsappStatus === 'sent' ? '✅ Sent via WhatsApp' : `❌ ${w.whatsappStatus}`;
+        w.whatsappStatus === 'sent' ? 'Sent via WhatsApp' : `Failed: ${w.whatsappStatus}`;
       document.getElementById('qs-wa-detail').textContent =
         w.whatsappStatus === 'sent'
           ? `From +${w.senderWhatsappUsed} to +${w.whatsappNumber}`
           : w.whatsappError || '';
 
       document.getElementById('qs-mail-status').textContent =
-        w.emailStatus === 'sent' ? '✅ Sent via Email' : `❌ ${w.emailStatus}`;
+        w.emailStatus === 'sent' ? 'Sent via Email' : `Failed: ${w.emailStatus}`;
       document.getElementById('qs-mail-detail').textContent =
         w.emailStatus === 'sent'
           ? `From ${w.senderEmailUsed} to ${w.email}`
@@ -930,9 +941,603 @@ function initQuickSendModal() {
   });
 }
 
+/* ==================== EXCEL / CSV BULK IMPORT WITH INLINE PREVIEW ==================== */
+const EXCEL_COL_ALIASES = {
+  fullname: 'name',
+  staffname: 'name',
+  name: 'name',
+  employeename: 'name',
+  gender: 'gender',
+  sex: 'gender',
+  dateofbirth: 'dob',
+  dob: 'dob',
+  birthdate: 'dob',
+  birthday: 'dob',
+  anniversarydate: 'anniversaryDate',
+  anniversary: 'anniversaryDate',
+  marriageanniversary: 'anniversaryDate',
+  weddingdate: 'anniversaryDate',
+  anni: 'anniversaryDate',
+  whatsappnumber: 'whatsappNumber',
+  whatsapp: 'whatsappNumber',
+  phone: 'whatsappNumber',
+  phonenumber: 'whatsappNumber',
+  mobile: 'whatsappNumber',
+  mobilenumber: 'whatsappNumber',
+  contact: 'whatsappNumber',
+  email: 'email',
+  emailid: 'email',
+  emailaddress: 'email',
+  mail: 'email',
+  personalemail: 'email',
+  designation: 'designation',
+  role: 'designation',
+  position: 'designation',
+  department: 'department',
+  dept: 'department',
+  branch: 'department',
+  joinedyear: 'joinedYear',
+  yearjoined: 'joinedYear',
+  joiningyear: 'joinedYear',
+  joined: 'joinedYear',
+  notes: 'notes',
+  note: 'notes',
+  achievement: 'notes',
+  remarks: 'notes',
+  specialnote: 'notes',
+};
+
+function normalizeExcelPhone(raw) {
+  if (raw === undefined || raw === null) return '';
+  let str = String(raw).trim();
+  if (/^\d+(\.\d+)?e\+\d+$/i.test(str)) {
+    const num = Number(str);
+    if (!Number.isNaN(num)) str = String(Math.round(num));
+  }
+  let digits = str.replace(/[^\d]/g, '');
+  if (digits.length === 10) digits = `91${digits}`;
+  return digits;
+}
+
+function normalizeExcelGender(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'male' || s === 'm') return 'Male';
+  if (s === 'female' || s === 'f') return 'Female';
+  if (s === 'other' || s === 'o') return 'Other';
+  return String(raw || '').trim();
+}
+
+function parseSpreadsheetDate(val) {
+  if (val === undefined || val === null || val === '') return '';
+  if (typeof val === 'number' && window.XLSX?.SSF?.parse_date_code) {
+    const d = window.XLSX.SSF.parse_date_code(val);
+    if (d && d.y >= 1900 && d.m >= 1 && d.d >= 1) {
+      return `${String(d.y).padStart(4, '0')}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+    }
+  }
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, '0')}-${String(val.getDate()).padStart(2, '0')}`;
+  }
+  const s = String(val).trim();
+  if (!s) return '';
+
+  let y;
+  let m;
+  let d;
+  const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (iso) {
+    y = Number(iso[1]);
+    m = Number(iso[2]);
+    d = Number(iso[3]);
+  } else if (dmy) {
+    d = Number(dmy[1]);
+    m = Number(dmy[2]);
+    y = Number(dmy[3]);
+  } else {
+    const parsed = new Date(s);
+    if (!Number.isNaN(parsed.getTime())) {
+      return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+    }
+    return s;
+  }
+
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+    return s;
+  }
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function parseCsvFallback(text) {
+  const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim() !== '');
+  if (lines.length < 2) return [];
+  const splitCsvLine = (line) => {
+    const out = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = !inQuotes;
+      } else if (ch === ',' && !inQuotes) {
+        out.push(cur);
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out;
+  };
+  const headers = splitCsvLine(lines[0]).map((h) => h.trim());
+  return lines.slice(1).map((line) => {
+    const vals = splitCsvLine(line);
+    const obj = {};
+    headers.forEach((h, i) => {
+      if (h) obj[h] = vals[i] ?? '';
+    });
+    return obj;
+  });
+}
+
+function mapRawRowToStaff(raw, idx) {
+  const mapped = {
+    uid: `row-${Date.now()}-${idx}`,
+    rowNumber: idx + 1,
+    name: '',
+    gender: 'Male',
+    dob: '',
+    anniversaryDate: '',
+    whatsappNumber: '',
+    email: '',
+    designation: '',
+    department: '',
+    joinedYear: '',
+    notes: '',
+    errors: [],
+    fieldErrors: {},
+    isExistingMatch: false,
+    isSheetDuplicate: false,
+  };
+
+  for (const [rawKey, rawVal] of Object.entries(raw || {})) {
+    const cleanKey = String(rawKey || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const targetField = EXCEL_COL_ALIASES[cleanKey];
+    if (!targetField) continue;
+
+    if (targetField === 'dob' || targetField === 'anniversaryDate') {
+      mapped[targetField] = parseSpreadsheetDate(rawVal);
+    } else if (targetField === 'whatsappNumber') {
+      mapped[targetField] = normalizeExcelPhone(rawVal);
+    } else if (targetField === 'gender') {
+      mapped[targetField] = normalizeExcelGender(rawVal) || '';
+    } else if (targetField === 'email') {
+      mapped[targetField] = String(rawVal ?? '').trim().toLowerCase();
+    } else {
+      mapped[targetField] = String(rawVal ?? '').trim();
+    }
+  }
+  return mapped;
+}
+
+function revalidateExcelDataset() {
+  const existingEmails = new Set(state.staff.map((s) => String(s.email || '').toLowerCase()).filter(Boolean));
+  const existingPhones = new Set(state.staff.map((s) => normalizeExcelPhone(s.whatsappNumber)).filter(Boolean));
+
+  const seenEmailCounts = new Map();
+  const seenPhoneCounts = new Map();
+  for (const row of state.excelRows) {
+    const em = String(row.email || '').trim().toLowerCase();
+    const ph = normalizeExcelPhone(row.whatsappNumber);
+    if (em) seenEmailCounts.set(em, (seenEmailCounts.get(em) || 0) + 1);
+    if (ph) seenPhoneCounts.set(ph, (seenPhoneCounts.get(ph) || 0) + 1);
+  }
+
+  for (const row of state.excelRows) {
+    const errs = [];
+    const fe = {};
+
+    const name = String(row.name || '').trim();
+    if (!name) {
+      errs.push('Name required');
+      fe.name = true;
+    }
+
+    if (!['Male', 'Female', 'Other'].includes(row.gender)) {
+      errs.push('Gender must be Male/Female/Other');
+      fe.gender = true;
+    }
+
+    const cleanDob = parseSpreadsheetDate(row.dob);
+    if (!cleanDob || !/^\d{4}-\d{2}-\d{2}$/.test(cleanDob)) {
+      errs.push('Valid DOB required (YYYY-MM-DD)');
+      fe.dob = true;
+    } else {
+      row.dob = cleanDob;
+    }
+
+    const anniRaw = String(row.anniversaryDate || '').trim();
+    if (anniRaw) {
+      const cleanAnni = parseSpreadsheetDate(anniRaw);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanAnni)) {
+        errs.push('Invalid Anniversary date (YYYY-MM-DD)');
+        fe.anniversaryDate = true;
+      } else {
+        row.anniversaryDate = cleanAnni;
+      }
+    }
+
+    const phone = normalizeExcelPhone(row.whatsappNumber);
+    if (!phone || phone.length < 10) {
+      errs.push('WhatsApp needs 10+ digits');
+      fe.whatsappNumber = true;
+    }
+
+    const email = String(row.email || '').trim().toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errs.push('Valid Email required');
+      fe.email = true;
+    }
+
+    const joined = String(row.joinedYear || '').trim();
+    if (joined && (!/^\d{4}$/.test(joined) || Number(joined) < 1950 || Number(joined) > 2050)) {
+      errs.push('Joined Year must be 4 digits (1950-2050)');
+      fe.joinedYear = true;
+    }
+
+    const dupEmailInSheet = email && (seenEmailCounts.get(email) || 0) > 1;
+    const dupPhoneInSheet = phone && (seenPhoneCounts.get(phone) || 0) > 1;
+    row.isSheetDuplicate = Boolean(dupEmailInSheet || dupPhoneInSheet);
+    if (dupEmailInSheet) {
+      errs.push('Duplicate Email in sheet');
+      fe.email = true;
+    }
+    if (dupPhoneInSheet) {
+      errs.push('Duplicate WhatsApp in sheet');
+      fe.whatsappNumber = true;
+    }
+
+    row.isExistingMatch = Boolean((email && existingEmails.has(email)) || (phone && existingPhones.has(phone)));
+    row.errors = errs;
+    row.fieldErrors = fe;
+  }
+}
+
+function updateExcelSummaryUI() {
+  const total = state.excelRows.length;
+  const errCount = state.excelRows.filter((r) => r.errors.length > 0).length;
+  const validCount = total - errCount;
+  const dupCount = state.excelRows.filter((r) => r.isExistingMatch).length;
+  const dupMode = document.getElementById('xl-dup-mode')?.value || 'skip';
+  const importableCount = state.excelRows.filter(
+    (r) => r.errors.length === 0 && (dupMode === 'update' || !r.isExistingMatch)
+  ).length;
+
+  document.getElementById('xl-stat-file').textContent = `File: ${state.excelFilename || '--'}`;
+  document.getElementById('xl-stat-total').textContent = `Total Rows: ${total}`;
+  document.getElementById('xl-stat-valid').textContent = `Ready to Import: ${validCount}`;
+  document.getElementById('xl-stat-errors').textContent = `Mistakes Found: ${errCount}`;
+  document.getElementById('xl-stat-dups').textContent = `Existing Matches: ${dupCount}`;
+
+  const btn = document.getElementById('btn-confirm-excel-import');
+  if (btn) {
+    btn.disabled = importableCount === 0;
+    btn.textContent =
+      errCount > 0 && importableCount > 0
+        ? `Continue & Import ${importableCount} Valid Row(s) (Skip ${errCount} Error Row)`
+        : `Continue & Import Valid Staff (${importableCount})`;
+  }
+}
+
+function renderExcelRowStatusCell(tr, row) {
+  const statusTd = tr.querySelector('[data-col="status"]');
+  if (!statusTd) return;
+  tr.classList.toggle('excel-row-err', row.errors.length > 0);
+  if (row.errors.length > 0) {
+    statusTd.innerHTML = `<span class="badge-pill ruby">Mistake</span><div class="xl-err-msg">${escapeHtml(row.errors.join('; '))}</div>`;
+  } else if (row.isExistingMatch) {
+    const dupMode = document.getElementById('xl-dup-mode')?.value || 'skip';
+    statusTd.innerHTML =
+      dupMode === 'update'
+        ? `<span class="badge-pill gold">Will Update</span>`
+        : `<span class="badge-pill muted">Existing (Skip)</span>`;
+  } else {
+    statusTd.innerHTML = `<span class="badge-pill mint">Ready</span>`;
+  }
+
+  tr.querySelectorAll('[data-field]').forEach((el) => {
+    const f = el.dataset.field;
+    el.classList.toggle('cell-invalid', Boolean(row.fieldErrors[f]));
+  });
+}
+
+function renderExcelPreviewTable() {
+  revalidateExcelDataset();
+  updateExcelSummaryUI();
+
+  const filterVal = document.getElementById('xl-view-filter')?.value || 'all';
+  const tbody = document.getElementById('excel-preview-tbody');
+  const rowsToShow = state.excelRows.filter((r) => {
+    if (filterVal === 'errors') return r.errors.length > 0;
+    if (filterVal === 'valid') return r.errors.length === 0;
+    return true;
+  });
+
+  if (rowsToShow.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="13" class="empty-cell">No rows match this filter view.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rowsToShow
+    .map((r) => {
+      const genderOpts = ['Male', 'Female', 'Other']
+        .map((g) => `<option value="${g}" ${r.gender === g ? 'selected' : ''}>${g}</option>`)
+        .join('');
+      const badGenderOpt =
+        !['Male', 'Female', 'Other'].includes(r.gender)
+          ? `<option value="${escapeHtml(r.gender)}" selected>${escapeHtml(r.gender || '(Invalid)')}</option>`
+          : '';
+
+      return `
+        <tr data-uid="${escapeHtml(r.uid)}" class="${r.errors.length > 0 ? 'excel-row-err' : ''}">
+          <td><strong>${r.rowNumber}</strong></td>
+          <td data-col="status"></td>
+          <td><input class="xl-input" data-field="name" value="${escapeHtml(r.name)}" placeholder="Full Name" /></td>
+          <td>
+            <select class="xl-input xl-xs" data-field="gender">
+              ${badGenderOpt}${genderOpts}
+            </select>
+          </td>
+          <td><input class="xl-input" data-field="dob" value="${escapeHtml(r.dob)}" placeholder="YYYY-MM-DD" /></td>
+          <td><input class="xl-input" data-field="anniversaryDate" value="${escapeHtml(r.anniversaryDate)}" placeholder="Optional" /></td>
+          <td><input class="xl-input" data-field="whatsappNumber" value="${escapeHtml(r.whatsappNumber)}" placeholder="9198..." /></td>
+          <td><input class="xl-input" data-field="email" value="${escapeHtml(r.email)}" placeholder="staff@vemu.org" /></td>
+          <td><input class="xl-input" data-field="designation" value="${escapeHtml(r.designation)}" placeholder="Designation" /></td>
+          <td><input class="xl-input xl-xs" data-field="department" value="${escapeHtml(r.department)}" placeholder="Dept" /></td>
+          <td><input class="xl-input xl-xs" data-field="joinedYear" value="${escapeHtml(r.joinedYear)}" placeholder="2020" /></td>
+          <td><input class="xl-input" data-field="notes" value="${escapeHtml(r.notes)}" placeholder="Optional notes" /></td>
+          <td>
+            <button class="btn btn-sm btn-danger-soft" type="button" data-action="remove-xl-row" title="Remove row">${SVG_ICONS.trash}</button>
+          </td>
+        </tr>`;
+    })
+    .join('');
+
+  tbody.querySelectorAll('tr[data-uid]').forEach((tr) => {
+    const row = state.excelRows.find((x) => x.uid === tr.dataset.uid);
+    if (row) renderExcelRowStatusCell(tr, row);
+  });
+}
+
+function downloadSampleExcelTemplate() {
+  const sampleRows = [
+    {
+      'Full Name': 'Dr. S. Venkata Rao',
+      Gender: 'Male',
+      'Date of Birth': '1979-08-15',
+      'Anniversary Date': '2008-05-12',
+      'WhatsApp Number': '919876543210',
+      Email: 'venkatarao.cse@vemu.org',
+      Designation: 'Professor',
+      Department: 'CSE',
+      'Joined Year': 2012,
+      Notes: 'Research and NAAC mentor',
+    },
+    {
+      'Full Name': 'P. Ananya',
+      Gender: 'Female',
+      'Date of Birth': '1999-03-22',
+      'Anniversary Date': '',
+      'WhatsApp Number': '9876501234',
+      Email: 'ananya.ece@vemu.org',
+      Designation: 'Assistant Professor',
+      Department: 'ECE',
+      'Joined Year': 2023,
+      Notes: '',
+    },
+  ];
+
+  if (window.XLSX) {
+    const ws = window.XLSX.utils.json_to_sheet(sampleRows);
+    ws['!cols'] = [
+      { wch: 24 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 18 },
+      { wch: 26 }, { wch: 20 }, { wch: 12 }, { wch: 12 }, { wch: 28 },
+    ];
+    const wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, 'VEMU_Staff');
+    window.XLSX.writeFile(wb, 'VEMU_Staff_Upload_Template.xlsx');
+    showToast('Downloaded VEMU_Staff_Upload_Template.xlsx', 'ok');
+  } else {
+    const cols = Object.keys(sampleRows[0]);
+    const csv = [cols.join(','), ...sampleRows.map((r) => cols.map((c) => `"${r[c]}"`).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'VEMU_Staff_Upload_Template.csv';
+    a.click();
+    showToast('Downloaded VEMU_Staff_Upload_Template.csv', 'ok');
+  }
+}
+
+async function handleExcelFileSelected(file) {
+  if (!file) return;
+  try {
+    let rawObjects = [];
+    const ext = file.name.split('.').pop().toLowerCase();
+
+    if (ext === 'csv' && !window.XLSX) {
+      const txt = await file.text();
+      rawObjects = parseCsvFallback(txt);
+    } else if (window.XLSX) {
+      const buf = await file.arrayBuffer();
+      const wb = window.XLSX.read(buf, { type: 'array' });
+      const firstSheet = wb.SheetNames[0];
+      if (!firstSheet) throw new Error('The uploaded workbook has no sheets.');
+      rawObjects = window.XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '', raw: true });
+    } else {
+      throw new Error('Excel parser library is loading. For offline use, upload a .csv file.');
+    }
+
+    const nonEmpty = rawObjects.filter((obj) =>
+      Object.values(obj).some((v) => String(v ?? '').trim() !== '')
+    );
+
+    if (nonEmpty.length === 0) {
+      throw new Error('No staff data rows found in the uploaded sheet.');
+    }
+    if (nonEmpty.length > 1000) {
+      throw new Error('Maximum 1,000 rows supported per import batch.');
+    }
+
+    state.excelFilename = file.name;
+    state.excelRows = nonEmpty.map((raw, idx) => mapRawRowToStaff(raw, idx));
+    document.getElementById('excel-upload-zone').classList.add('hidden');
+    document.getElementById('excel-preview-stage').classList.remove('hidden');
+    renderExcelPreviewTable();
+  } catch (err) {
+    showToast(`Excel read failed: ${err.message}`, 'err');
+  }
+}
+
+function initExcelImportModal() {
+  const modal = document.getElementById('excel-modal');
+  const fileInput = document.getElementById('excel-file-input');
+  const dropZone = document.getElementById('excel-upload-zone');
+  const previewStage = document.getElementById('excel-preview-stage');
+  const tbody = document.getElementById('excel-preview-tbody');
+
+  const resetModal = () => {
+    state.excelRows = [];
+    state.excelFilename = '';
+    fileInput.value = '';
+    dropZone.classList.remove('hidden');
+    previewStage.classList.add('hidden');
+    tbody.innerHTML = '';
+  };
+
+  document.getElementById('btn-open-excel-import')?.addEventListener('click', () => {
+    resetModal();
+    modal.classList.remove('hidden');
+  });
+  document.getElementById('btn-close-excel-modal')?.addEventListener('click', () => modal.classList.add('hidden'));
+  document.getElementById('btn-cancel-excel-modal')?.addEventListener('click', () => modal.classList.add('hidden'));
+  document.getElementById('btn-clear-excel-preview')?.addEventListener('click', resetModal);
+  document.getElementById('btn-download-excel-template')?.addEventListener('click', downloadSampleExcelTemplate);
+
+  document.getElementById('btn-browse-excel')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    fileInput.click();
+  });
+  dropZone?.addEventListener('click', () => fileInput.click());
+  dropZone?.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+  dropZone?.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files?.[0]) handleExcelFileSelected(e.dataTransfer.files[0]);
+  });
+  fileInput?.addEventListener('change', (e) => {
+    if (e.target.files?.[0]) handleExcelFileSelected(e.target.files[0]);
+  });
+
+  document.getElementById('xl-view-filter')?.addEventListener('change', renderExcelPreviewTable);
+  document.getElementById('xl-dup-mode')?.addEventListener('change', () => {
+    updateExcelSummaryUI();
+    tbody.querySelectorAll('tr[data-uid]').forEach((tr) => {
+      const row = state.excelRows.find((x) => x.uid === tr.dataset.uid);
+      if (row) renderExcelRowStatusCell(tr, row);
+    });
+  });
+
+  const handleCellEdit = (e) => {
+    const input = e.target.closest('[data-field]');
+    if (!input) return;
+    const tr = input.closest('tr[data-uid]');
+    const row = state.excelRows.find((x) => x.uid === tr?.dataset.uid);
+    if (!row) return;
+
+    row[input.dataset.field] = input.value;
+    revalidateExcelDataset();
+    updateExcelSummaryUI();
+    tbody.querySelectorAll('tr[data-uid]').forEach((rowTr) => {
+      const rObj = state.excelRows.find((x) => x.uid === rowTr.dataset.uid);
+      if (rObj) renderExcelRowStatusCell(rowTr, rObj);
+    });
+  };
+
+  tbody?.addEventListener('input', handleCellEdit);
+  tbody?.addEventListener('change', handleCellEdit);
+  tbody?.addEventListener('click', (e) => {
+    const rmBtn = e.target.closest('[data-action="remove-xl-row"]');
+    if (!rmBtn) return;
+    const tr = rmBtn.closest('tr[data-uid]');
+    state.excelRows = state.excelRows.filter((x) => x.uid !== tr?.dataset.uid);
+    renderExcelPreviewTable();
+  });
+
+  document.getElementById('btn-confirm-excel-import')?.addEventListener('click', async () => {
+    revalidateExcelDataset();
+    const dupMode = document.getElementById('xl-dup-mode')?.value || 'skip';
+    const readyRows = state.excelRows.filter((r) => r.errors.length === 0);
+    if (readyRows.length === 0) {
+      showToast('No valid rows ready to import. Fix flagged mistakes above.', 'err');
+      return;
+    }
+
+    const errCount = state.excelRows.length - readyRows.length;
+    if (errCount > 0 && !confirm(`${errCount} row(s) still contain mistakes and will be skipped. Continue importing ${readyRows.length} valid row(s)?`)) {
+      return;
+    }
+
+    const btn = document.getElementById('btn-confirm-excel-import');
+    btn.disabled = true;
+    btn.textContent = 'Importing Staff...';
+
+    try {
+      const res = await api('/api/staff/bulk', {
+        method: 'POST',
+        body: JSON.stringify({
+          duplicateMode: dupMode,
+          records: readyRows.map((r) => ({
+            _rowNumber: r.rowNumber,
+            name: r.name,
+            gender: r.gender,
+            dob: r.dob,
+            anniversaryDate: r.anniversaryDate,
+            whatsappNumber: r.whatsappNumber,
+            email: r.email,
+            designation: r.designation,
+            department: r.department,
+            joinedYear: r.joinedYear,
+            notes: r.notes,
+          })),
+        }),
+      });
+
+      showToast(
+        `Import complete! Inserted: ${res.insertedCount}, Updated: ${res.updatedCount}, Skipped: ${res.skippedCount}`,
+        'ok'
+      );
+      modal.classList.add('hidden');
+      await loadStaff();
+    } catch (err) {
+      showToast(`Import failed: ${err.message}`, 'err');
+      updateExcelSummaryUI();
+    }
+  });
+}
+
 async function init() {
   initTabs();
   initStaffModal();
+  initExcelImportModal();
   initQuickSendModal();
   initStudio();
   initSchedulerControls();

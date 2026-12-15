@@ -45,11 +45,15 @@
 
       <div class="top-controls">
         <button id="btn-pop-bombs" class="action-pill primary-gold" type="button">
-          <span class="btn-icon">🎉</span>
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>
+          </span>
           <span>Pop Party Bombs</span>
         </button>
         <button id="btn-chime" class="action-pill soft-ivory" type="button" aria-pressed="false">
-          <span class="btn-icon">🎵</span>
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </span>
           <span id="chime-label">Play Fanfare</span>
         </button>
       </div>
@@ -68,8 +72,8 @@
       <!-- 3D Perspective Golden Name Hero Card -->
       <section id="hero-tilt-card" class="glass-hero">
         <div class="event-badge-row">
-          <span id="event-badge" class="event-badge">🎂 SPECIAL CELEBRATION</span>
-          <span id="milestone-badge" class="milestone-badge">✨ MILESTONE</span>
+          <span id="event-badge" class="event-badge">SPECIAL CELEBRATION</span>
+          <span id="milestone-badge" class="milestone-badge">MILESTONE</span>
         </div>
 
         <p id="salutation-text" class="salutation-text">Dear Honored Staff Member,</p>
@@ -83,7 +87,11 @@
             K. Shanmukhaswaroop
           </h1>
           <div class="gold-sparkle-line" aria-hidden="true">
-            <span>✦</span><span>❖</span><span>✦</span>
+            <svg viewBox="0 0 120 14" width="96" height="12" fill="none">
+              <line x1="0" y1="7" x2="46" y2="7" stroke="#d97706" stroke-width="1.2" stroke-opacity="0.55" />
+              <polygon points="60,1 66,7 60,13 54,7" fill="#d97706" />
+              <line x1="74" y1="7" x2="120" y2="7" stroke="#d97706" stroke-width="1.2" stroke-opacity="0.55" />
+            </svg>
           </div>
         </div>
 
@@ -94,11 +102,13 @@
         <!-- Interactive Dual Party Cannon Launchers Visual -->
         <div class="cannon-bar">
           <button id="btn-left-cannon" class="cannon-btn" type="button" title="Launch Left Party Bomb">
-            🎊 Burst Left Cannon
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Burst Left Cannon
           </button>
-          <span id="age-tier-pill" class="tier-pill">🌟 Youthful Torchbearer</span>
+          <span id="age-tier-pill" class="tier-pill">Youthful Torchbearer</span>
           <button id="btn-right-cannon" class="cannon-btn" type="button" title="Launch Right Party Bomb">
-            Burst Right Cannon 🥳
+            Burst Right Cannon
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           </button>
         </div>
       </section>
@@ -106,19 +116,25 @@
       <!-- Personalized Age / Pedharikam / Encouragement / VEMU Impact Cards -->
       <section class="tribute-grid">
         <div class="tribute-card card-pedharikam">
-          <div class="card-icon-badge">👑</div>
+          <div class="card-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
+          </div>
           <h2 id="card1-title">Respect &amp; Life Milestone</h2>
           <p id="pedharikam-text"></p>
         </div>
 
         <div class="tribute-card card-impact">
-          <div class="card-icon-badge">🏛️</div>
+          <div class="card-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#b51226" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>
+          </div>
           <h2>Impact at VEMU Institute</h2>
           <p id="impact-text"></p>
         </div>
 
         <div class="tribute-card card-encouragement">
-          <div class="card-icon-badge">🌟</div>
+          <div class="card-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </div>
           <h2>Encouragement &amp; Blessings</h2>
           <p id="encouragement-text"></p>
         </div>
@@ -151,7 +167,9 @@
           <div id="poster-frame" class="poster-frame">
             <img id="poster-img" alt="Personalized VEMU Greeting Poster" class="hidden" />
             <div id="poster-expired-note" class="poster-expired hidden">
-              <div class="expired-icon">🕊️</div>
+              <div class="expired-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#b45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
               <h4>24-Hour Keepsake Window Completed</h4>
               <p>
                 To keep cloud storage light and eco-efficient, temporary personalized poster images
@@ -162,10 +180,12 @@
           </div>
           <div class="poster-actions">
             <a id="btn-download-poster" class="action-pill primary-ruby hidden" download="VEMU_Greeting_Poster.png">
-              ⬇️ Download Keepsake Poster
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download Keepsake Poster
             </a>
             <button id="btn-celebrate-again" class="action-pill soft-gold" type="button">
-              🎆 Celebrate Again
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>
+              Celebrate Again
             </button>
           </div>
         </div>
@@ -197,7 +217,7 @@
           <span class="member-id">254M5A0512</span>
         </div>
       </div>
-      <p class="footer-sub">VEMU Institute of Technology • Automated Staff Celebration System</p>
+      <p class="footer-sub">VEMU Institute of Technology | Automated Staff Celebration System</p>
     </div>
   </footer>
 
