@@ -72,5 +72,6 @@ const staffSchema = new mongoose.Schema(
 staffSchema.index({ name: 1 });
 staffSchema.index({ dob: 1 });
 staffSchema.index({ anniversaryDate: 1 });
+staffSchema.index({ createdAt: -1 });
 
 export const Staff = mongoose.model('Staff', staffSchema);

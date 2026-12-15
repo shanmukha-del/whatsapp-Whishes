@@ -12,6 +12,7 @@ import { buildPersonalizedWishContent } from '../src/utils/messageEngine.js';
 import { encryptSecret, decryptSecret } from '../src/utils/crypto.js';
 import { normalizePhoneDigits } from '../src/services/settingsService.js';
 import { generatePersonalizedPoster } from '../src/services/posterService.js';
+import { selectTopWishIds } from '../src/routes/wishRoutes.js';
 
 test('dateUtils: exact age calculation for K. Shanmukhaswaroop (DOB 2007-07-20)', () => {
   assert.equal(calculateAgeOnDate('2007-07-20', '2027-07-20'), 20);
@@ -109,4 +110,14 @@ test('posterService: renders Birthday and Anniversary posters cleanly in memory'
   assert.equal(anni.width, 1122);
   assert.equal(anni.height, 1528);
   assert.ok(anni.buffer.length > 500000);
+});
+
+test('wishRoutes: selectTopWishIds orders by eventDate desc then createdAt desc', () => {
+  const sample = [
+    { _id: 'a', eventDate: '2026-12-14', createdAt: '2026-12-14T10:00:00Z' },
+    { _id: 'b', eventDate: '2026-12-15', createdAt: '2026-12-14T18:30:00Z' },
+    { _id: 'c', eventDate: '2026-12-15', createdAt: '2026-12-15T09:00:00Z' },
+    { _id: 'd', eventDate: '2026-12-13', createdAt: '2026-12-13T12:00:00Z' },
+  ];
+  assert.deepEqual(selectTopWishIds(sample, 3), ['c', 'b', 'a']);
 });

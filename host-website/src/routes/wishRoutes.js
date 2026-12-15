@@ -25,6 +25,15 @@ const TEMP_POSTERS_DIR = path.resolve(__dirname, '../../temp_posters');
 
 const router = Router();
 
+export function selectTopWishIds(metaRows, limit = 40) {
+  const sorted = [...metaRows].sort((a, b) => {
+    const dateCmp = String(b.eventDate || '').localeCompare(String(a.eventDate || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+  });
+  return sorted.slice(0, limit).map((r) => r._id);
+}
+
 router.get('/', async (req, res) => {
   if (!getDatabaseStatus().connected) {
     return res.json({
@@ -37,12 +46,17 @@ router.get('/', async (req, res) => {
 
   try {
     const limit = Math.min(100, Number(req.query.limit) || 40);
-    // Exclude large base64 image field from list responses for fast rendering
-    const wishes = await ScheduledWish.find({})
-      .select('-imageTempBase64')
-      .sort({ eventDate: -1, createdAt: -1 })
-      .limit(limit)
-      .lean();
+    // Two-pass metadata sort avoids MongoDB 32MB blocking sort overflow caused by large imageTempBase64 blobs
+    const metaRows = await ScheduledWish.find({}, { _id: 1, eventDate: 1, createdAt: 1 }).lean();
+    const topIds = selectTopWishIds(metaRows, limit);
+    let wishes = [];
+    if (topIds.length > 0) {
+      const docs = await ScheduledWish.find({ _id: { $in: topIds } })
+        .select('-imageTempBase64')
+        .lean();
+      const byId = new Map(docs.map((d) => [String(d._id), d]));
+      wishes = topIds.map((id) => byId.get(String(id))).filter(Boolean);
+    }
 
     res.json({
       wishes,

@@ -87,5 +87,7 @@ const scheduledWishSchema = new mongoose.Schema(
 );
 
 scheduledWishSchema.index({ staffId: 1, eventType: 1, eventDate: 1 }, { unique: true });
+scheduledWishSchema.index({ eventDate: -1, createdAt: -1 });
+scheduledWishSchema.index({ imageStatus: 1, imageExpiresAt: 1 });
 
 export const ScheduledWish = mongoose.model('ScheduledWish', scheduledWishSchema);
