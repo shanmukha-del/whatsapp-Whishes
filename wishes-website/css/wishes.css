@@ -236,6 +236,13 @@ body {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
 }
 
+.soft-ivory[aria-pressed="true"] {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #d97706;
+  color: #92400e;
+  box-shadow: 0 8px 20px rgba(217, 119, 6, 0.22);
+}
+
 .soft-gold {
   background: #fff7e6;
   border-color: rgba(217, 119, 6, 0.3);

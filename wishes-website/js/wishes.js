@@ -202,30 +202,185 @@ function initHeroTilt() {
 }
 
 /**
- * Celebratory Golden Fanfare using Web Audio API (no external audio assets required)
+ * Single-instance Background Music Controller:
+ * - Birthday: audio/birthday-bg.mp3
+ * - Anniversary: audio/anniversary-bg.mp3
+ * - Hardware-decoded streaming (no main-thread stutter), mutex play lock (zero overlap),
+ *   smooth fade-in, tab-visibility auto-pause, and seamless first-touch fallback.
  */
-function playCelebrationFanfare() {
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtx) return;
-  const ctx = new AudioCtx();
-  const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5];
-  const starts = [0, 0.12, 0.24, 0.38, 0.55, 0.72];
+function createBackgroundMusicController() {
+  const TARGET_VOLUME = 0.36;
+  const audio = new Audio();
+  audio.loop = true;
+  audio.preload = 'auto';
+  audio.playsInline = true;
+  audio.volume = 0;
 
-  notes.forEach((freq, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = idx === notes.length - 1 ? 'triangle' : 'sine';
-    osc.frequency.setValueAtTime(freq, ctx.currentTime + starts[idx]);
+  let currentTrackKey = '';
+  let fadeRafId = null;
+  let isTransitioning = false;
+  let targetPlayingState = false;
+  let userPausedManually = false;
+  let startedOnce = false;
+  let gestureArmed = false;
 
-    gain.gain.setValueAtTime(0.001, ctx.currentTime + starts[idx]);
-    gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + starts[idx] + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + starts[idx] + 0.45);
+  const updateButtonUI = (playing) => {
+    if (!els.chimeBtn) return;
+    els.chimeBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    if (els.chimeLabel) {
+      els.chimeLabel.textContent = playing ? 'Pause Music' : 'Play Music';
+    }
+  };
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(ctx.currentTime + starts[idx]);
-    osc.stop(ctx.currentTime + starts[idx] + 0.48);
+  const cancelFade = () => {
+    if (fadeRafId !== null) {
+      cancelAnimationFrame(fadeRafId);
+      fadeRafId = null;
+    }
+  };
+
+  const fadeVolume = (toVol, durationMs, onComplete) => {
+    cancelFade();
+    const fromVol = audio.volume;
+    const startAt = performance.now();
+
+    const step = (now) => {
+      const t = Math.min(1, (now - startAt) / Math.max(1, durationMs));
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      try {
+        audio.volume = Math.max(0, Math.min(1, fromVol + (toVol - fromVol) * eased));
+      } catch {
+        // Ignore read-only volume properties on platforms like iOS Safari
+      }
+      if (t < 1) {
+        fadeRafId = requestAnimationFrame(step);
+      } else {
+        fadeRafId = null;
+        if (onComplete) onComplete();
+      }
+    };
+
+    fadeRafId = requestAnimationFrame(step);
+  };
+
+  const removeGestureListeners = () => {
+    if (!gestureArmed) return;
+    gestureArmed = false;
+    document.removeEventListener('pointerdown', onFirstGesture, true);
+    document.removeEventListener('keydown', onFirstGesture, true);
+  };
+
+  const onFirstGesture = (e) => {
+    if (e?.target?.closest && e.target.closest('#btn-chime')) return;
+    removeGestureListeners();
+    if (!userPausedManually && audio.paused) {
+      startPlayback();
+    }
+  };
+
+  const armFirstGestureFallback = () => {
+    if (gestureArmed || userPausedManually) return;
+    gestureArmed = true;
+    document.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
+    document.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
+  };
+
+  function initTrack(eventType = 'birthday') {
+    const key = eventType === 'anniversary' ? 'anniversary' : 'birthday';
+    if (currentTrackKey === key && audio.src) return;
+
+    currentTrackKey = key;
+    targetPlayingState = false;
+    cancelFade();
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = 0;
+    audio.src = key === 'anniversary' ? 'audio/anniversary-bg.mp3' : 'audio/birthday-bg.mp3';
+    audio.load();
+    updateButtonUI(false);
+  }
+
+  async function startPlayback({ isAutoAttempt = false } = {}) {
+    if (!currentTrackKey) initTrack('birthday');
+    if (isTransitioning) return true;
+
+    targetPlayingState = true;
+    userPausedManually = false;
+    removeGestureListeners();
+
+    if (!audio.paused) {
+      updateButtonUI(true);
+      fadeVolume(TARGET_VOLUME, 900);
+      return true;
+    }
+
+    isTransitioning = true;
+    try {
+      audio.volume = 0;
+      await audio.play();
+      startedOnce = true;
+      updateButtonUI(true);
+      fadeVolume(TARGET_VOLUME, 1400);
+      return true;
+    } catch {
+      targetPlayingState = false;
+      updateButtonUI(false);
+      if (isAutoAttempt) {
+        armFirstGestureFallback();
+      }
+      return false;
+    } finally {
+      isTransitioning = false;
+    }
+  }
+
+  function pausePlayback({ manual = true } = {}) {
+    targetPlayingState = false;
+    if (manual) {
+      userPausedManually = true;
+      removeGestureListeners();
+    }
+    updateButtonUI(false);
+    if (audio.paused) {
+      cancelFade();
+      return;
+    }
+    fadeVolume(0, 350, () => {
+      if (!targetPlayingState) audio.pause();
+    });
+  }
+
+  function togglePlayback() {
+    if (targetPlayingState) {
+      pausePlayback({ manual: true });
+    } else {
+      startPlayback({ isAutoAttempt: false });
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (targetPlayingState) pausePlayback({ manual: false });
+    } else if (startedOnce && !userPausedManually && !targetPlayingState) {
+      startPlayback({ isAutoAttempt: true });
+    }
   });
+
+  window.addEventListener('pagehide', () => {
+    cancelFade();
+    audio.pause();
+  });
+
+  audio.addEventListener('error', () => {
+    cancelFade();
+    updateButtonUI(false);
+  });
+
+  return {
+    initTrack,
+    tryAutoStart: () => startPlayback({ isAutoAttempt: true }),
+    togglePlayback,
+  };
 }
 
 /**
@@ -454,11 +609,16 @@ async function boot() {
   const wish = await loadWishData();
   renderWish(wish);
 
+  const bgMusic = createBackgroundMusicController();
+  bgMusic.initTrack(wish.eventType);
+
   const engine = await createParty3DEngine(wish.eventType);
 
   // Grand opening 3D Party Bomb burst!
   engine.launchCannon('both');
   setTimeout(() => engine.launchCannon('both'), 650);
+  // Defer audio decode/fade slightly so first 3D frame renders smoothly with zero stutter
+  setTimeout(() => bgMusic.tryAutoStart(), 320);
 
   els.popBombsBtn?.addEventListener('click', () => engine.launchCannon('both'));
   els.celebrateAgainBtn?.addEventListener('click', () => engine.launchCannon('both'));
@@ -472,9 +632,7 @@ async function boot() {
   });
 
   els.chimeBtn?.addEventListener('click', () => {
-    playCelebrationFanfare();
-    els.chimeBtn.setAttribute('aria-pressed', 'true');
-    if (els.chimeLabel) els.chimeLabel.textContent = 'Replay Fanfare';
+    bgMusic.togglePlayback();
   });
 }
 
